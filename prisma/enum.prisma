@@ -1,11 +1,13 @@
 enum UserRole {
-  STUDENT
-  TEACHER
+  SUPER_ADMIN
   ADMIN
+  TEACHER
+  STUDENT
 }
 
 enum AccountStatus {
   ACTIVE
+  PENDING
   SUSPENDED
   DEACTIVATED
 }
@@ -14,4 +16,10 @@ enum TeacherApprovalStatus {
   PENDING
   APPROVED
   REJECTED
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
 }

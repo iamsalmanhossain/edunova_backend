@@ -1,21 +1,28 @@
-
 model StudentProfile {
-  id          String   @id @default(uuid()) @db.Uuid
-  userId      String   @unique @db.Uuid
-  instituteId String   @db.Uuid
-  studentId   String?
-  department  String?
-  semester    Int?
-  shift       String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id            String    @id @default(uuid()) @db.Uuid
+  userId        String    @unique @map("user_id") @db.Uuid
+  instituteId   String    @map("institute_id") @db.Uuid
+  studentId     String?   @map("student_id") @db.VarChar(50)
+  rollNo        String?   @map("roll_no") @db.VarChar(50)
+  department    String?   @db.VarChar(100)
+  batch         String?   @db.VarChar(30)
+  semester      Int?
+  shift         String?   @db.VarChar(20)
+  gender        Gender?
+  dateOfBirth   DateTime? @map("date_of_birth") @db.Date
+  bloodGroup    String?   @map("blood_group") @db.VarChar(10)
+  guardianName  String?   @map("guardian_name") @db.VarChar(100)
+  guardianPhone String?   @map("guardian_phone") @db.VarChar(20)
+  address       String?   @db.VarChar(255)
+  deletedAt     DateTime? @map("deleted_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
 
-  user User @relation(
-    fields: [userId],
-    references: [id],
-    onDelete: Cascade
-  )
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  institute Institute @relation(fields: [instituteId], references: [id], onDelete: Restrict)
 
   @@unique([instituteId, studentId])
   @@index([instituteId, department, semester, shift])
+  @@index([deletedAt])
+  @@map("student_profiles")
 }
