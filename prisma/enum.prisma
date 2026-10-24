@@ -9,3 +9,9 @@ enum AccountStatus {
   SUSPENDED
   DEACTIVATED
 }
+
+enum TeacherApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
