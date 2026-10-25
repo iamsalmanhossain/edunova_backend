@@ -25,7 +25,9 @@ export class InstituteService {
     const limit = Math.min(100, Math.max(1, query.limit || 20));
     const skip = (page - 1) * limit;
 
-    const where: any = {};
+    const where: any = {
+      deletedAt: null,
+    };
 
     if (query.isActive !== undefined) {
       where.isActive = query.isActive;
