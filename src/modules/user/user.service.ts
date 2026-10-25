@@ -194,9 +194,10 @@ export class UserService {
       studentProfile: {
         deletedAt: null,
         ...(targetInstitute && { instituteId: targetInstitute }),
-        ...(query.department && {
-          department: { contains: query.department, mode: 'insensitive' },
-        }),
+        ...(query.departmentId && { departmentId: query.departmentId }),
+        ...(query.semester && { semester: query.semester }),
+        ...(query.shift && { shift: query.shift as any }),
+        ...(query.rollNo && { rollNo: { contains: query.rollNo, mode: 'insensitive' } }),
       },
     };
 
@@ -205,8 +206,8 @@ export class UserService {
       where.OR = [
         { name: { contains: search, mode: 'insensitive' } },
         { email: { contains: search, mode: 'insensitive' } },
-        { studentProfile: { studentId: { contains: search, mode: 'insensitive' } } },
         { studentProfile: { rollNo: { contains: search, mode: 'insensitive' } } },
+        { studentProfile: { registrationNo: { contains: search, mode: 'insensitive' } } },
       ];
     }
 
@@ -227,6 +228,7 @@ export class UserService {
           studentProfile: {
             include: {
               institute: { select: { id: true, name: true, code: true } },
+              department: { select: { id: true, name: true, code: true } },
             },
           },
         },
@@ -235,13 +237,13 @@ export class UserService {
 
     return {
       success: true,
-      data: items,
       meta: {
         page,
         limit,
         total,
         totalPages: Math.ceil(total / limit),
       },
+      data: items,
     };
   }
 
