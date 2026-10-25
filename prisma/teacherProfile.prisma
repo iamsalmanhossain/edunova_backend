@@ -2,7 +2,8 @@ model TeacherProfile {
   id              String                @id @default(uuid()) @db.Uuid
   userId          String                @unique @map("user_id") @db.Uuid
   instituteId     String                @map("institute_id") @db.Uuid
-  department      String?               @db.VarChar(100)
+  departmentId    String?               @map("department_id") @db.Uuid
+  shift           Shift?
   designation     String?               @db.VarChar(100)
   qualification   String?               @db.VarChar(150)
   gender          Gender?
@@ -18,10 +19,12 @@ model TeacherProfile {
   createdAt       DateTime              @default(now()) @map("created_at")
   updatedAt       DateTime              @updatedAt @map("updated_at")
 
-  user       User      @relation("TeacherUser", fields: [userId], references: [id], onDelete: Cascade)
-  approvedBy User?     @relation("TeacherApprover", fields: [approvedById], references: [id], onDelete: SetNull)
-  institute  Institute @relation(fields: [instituteId], references: [id], onDelete: Restrict)
+  user       User        @relation("TeacherUser", fields: [userId], references: [id], onDelete: Cascade)
+  approvedBy User?       @relation("TeacherApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+  institute  Institute   @relation(fields: [instituteId], references: [id], onDelete: Restrict)
+  department Department? @relation(fields: [departmentId], references: [id], onDelete: Restrict)
 
+  @@index([instituteId, departmentId, shift])
   @@index([instituteId, approvalStatus])
   @@index([deletedAt])
   @@map("teacher_profiles")
