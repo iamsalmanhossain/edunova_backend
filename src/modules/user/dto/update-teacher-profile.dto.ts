@@ -3,15 +3,20 @@ import {
   IsEnum,
   IsOptional,
   IsString,
+  IsUUID,
   MaxLength,
 } from 'class-validator';
 import { GenderDto } from './update-student-profile.dto.js';
+import { ShiftDto } from '../../auth/dto/student-register.dto.js';
 
 export class UpdateTeacherProfileDto {
-  @IsString()
+  @IsUUID('4')
   @IsOptional()
-  @MaxLength(100)
-  department?: string;
+  departmentId?: string;
+
+  @IsEnum(ShiftDto)
+  @IsOptional()
+  shift?: ShiftDto;
 
   @IsString()
   @IsOptional()
