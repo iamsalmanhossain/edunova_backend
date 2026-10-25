@@ -101,4 +101,23 @@ export class InstituteController {
       req.headers['user-agent'],
     );
   }
+
+  /**
+   * Restore soft-deleted institute (Admin only)
+   */
+  @Can(AdminPolicy, 'manageUsers')
+  @Post(':id/restore')
+  @HttpCode(HttpStatus.OK)
+  async restore(
+    @Param('id') id: string,
+    @CurrentUser() adminUser: AuthenticatedUserContext,
+    @Req() req: Request,
+  ) {
+    return this.instituteService.restore(
+      id,
+      adminUser.id,
+      req.ip,
+      req.headers['user-agent'],
+    );
+  }
 }
