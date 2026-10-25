@@ -325,6 +325,30 @@
               ]
             }
           }
+        },
+        {
+          "name": "06. Restore Institute (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/institutes/{{instituteId}}/restore",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "institutes",
+                "{{instituteId}}",
+                "restore"
+              ]
+            }
+          }
         }
       ]
     }
