@@ -34,7 +34,7 @@ export class AuthService {
     private readonly passwordHasher: PasswordHasherService,
     private readonly tokenService: TokenService,
     private readonly auditService: AuditService,
-  ) {}
+  ) { }
 
   /**
    * Register a new Student account
