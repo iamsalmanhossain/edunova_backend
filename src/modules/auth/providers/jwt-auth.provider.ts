@@ -41,8 +41,12 @@ export class JwtAuthProvider extends JwtBearerProvider<AuthenticatedUserContext>
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       include: {
-        studentProfile: true,
-        teacherProfile: true,
+        studentProfile: {
+          include: { department: { select: { id: true, name: true, code: true } } },
+        },
+        teacherProfile: {
+          include: { department: { select: { id: true, name: true, code: true } } },
+        },
       },
     });
 
@@ -64,10 +68,12 @@ export class JwtAuthProvider extends JwtBearerProvider<AuthenticatedUserContext>
         user.role === 'STUDENT' && user.studentProfile
           ? {
               id: user.studentProfile.id,
-              studentId: user.studentProfile.studentId,
-              department: user.studentProfile.department,
+              departmentId: user.studentProfile.departmentId,
+              departmentName: user.studentProfile.department?.name,
+              rollNo: user.studentProfile.rollNo,
+              registrationNo: user.studentProfile.registrationNo,
               semester: user.studentProfile.semester,
-              shift: user.studentProfile.shift,
+              shift: user.studentProfile.shift as any,
               instituteId: user.studentProfile.instituteId,
             }
           : undefined,
@@ -75,7 +81,9 @@ export class JwtAuthProvider extends JwtBearerProvider<AuthenticatedUserContext>
         user.role === 'TEACHER' && user.teacherProfile
           ? {
               id: user.teacherProfile.id,
-              department: user.teacherProfile.department,
+              departmentId: user.teacherProfile.departmentId,
+              departmentName: user.teacherProfile.department?.name,
+              shift: user.teacherProfile.shift as any,
               designation: user.teacherProfile.designation,
               approvalStatus: user.teacherProfile.approvalStatus as any,
               instituteId: user.teacherProfile.instituteId,
