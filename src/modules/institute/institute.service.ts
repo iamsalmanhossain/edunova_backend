@@ -272,11 +272,17 @@ export class InstituteService {
       );
     }
 
-    await this.prisma.institute.delete({ where: { id } });
+    await this.prisma.institute.update({
+      where: { id },
+      data: {
+        deletedAt: new Date(),
+        isActive: false,
+      },
+    });
 
     await this.auditService.logEvent({
       actorId,
-      action: 'INSTITUTE_DELETED',
+      action: 'INSTITUTE_SOFT_DELETED',
       entityType: 'Institute',
       entityId: id,
       ipAddress,
