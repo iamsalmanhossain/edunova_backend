@@ -18,6 +18,8 @@ import { AuthorizationModule } from './modules/authorization/authorization.modul
 import { AdminModule } from './modules/admin/admin.module.js';
 import { UserModule } from './modules/user/user.module.js';
 import { InstituteModule } from './modules/institute/institute.module.js';
+import { DepartmentModule } from './modules/department/department.module.js';
+import { SubjectModule } from './modules/subject/subject.module.js';
 
 import { GlobalExceptionFilter } from './common/filters/http-exception.filter.js';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor.js';
@@ -51,6 +53,8 @@ import { TransformInterceptor } from './common/interceptors/transform.intercepto
     AdminModule,
     UserModule,
     InstituteModule,
+    DepartmentModule,
+    SubjectModule,
   ],
   controllers: [AppController],
   providers: [
