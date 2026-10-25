@@ -148,3 +148,9 @@ All paginated directory responses strictly place `meta` before `data` in seriali
   "data": [ ... ]
 }
 ```
+
+
+### Role-Isolated Profile Security
+- **Strict Role Isolation:** Student responses exclusively contain `studentProfile` (never `teacherProfile: null`).
+- **Academic Session:** Student registration and profile updates standardize on academic `session` (e.g. `"22-23"`).
+- **Teacher Approval Workflow:** Teacher profiles require institute administrative approval before receiving elevated capabilities.
