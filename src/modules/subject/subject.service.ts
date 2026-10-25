@@ -1,0 +1,49 @@
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { PrismaService } from '../../core/prisma/prisma.service.js';
+import { CreateSubjectDto } from './dto/create-subject.dto.js';
+import { UpdateSubjectDto } from './dto/update-subject.dto.js';
+import { QuerySubjectDto } from './dto/query-subject.dto.js';
+
+@Injectable()
+export class SubjectService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async create(dto: CreateSubjectDto) {
+    const department = await this.prisma.department.findUnique({
+      where: { id: dto.departmentId },
+    });
+    if (!department || department.deletedAt) {
+      throw new NotFoundException('Department not found');
+    }
+
+    const existing = await this.prisma.subject.findUnique({
+      where: {
+        departmentId_code: {
+          departmentId: dto.departmentId,
+          code: dto.code.trim().toUpperCase(),
+        },
+      },
+    });
+    if (existing) {
+      throw new ConflictException(`Subject with code ${dto.code} already exists in this department`);
+    }
+
+    return this.prisma.subject.create({
+      data: {
+        departmentId: dto.departmentId,
+        name: dto.name.trim(),
+        code: dto.code.trim().toUpperCase(),
+        semester: dto.semester,
+        credit: dto.credit ?? null,
+      },
+      select:{
+        id:true,
+        name:true,
+        code:true,
+        semester:true,
+        credit:true,
+      }
+    });
+  }
+
+}
