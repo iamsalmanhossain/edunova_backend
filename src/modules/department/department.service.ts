@@ -228,4 +228,71 @@ export class DepartmentService {
   /**
    * Assign a master department to an institute
    */
+  async assignToInstitute(instituteId: string, departmentId: string) {
+    const [institute, department] = await Promise.all([
+      this.prisma.institute.findUnique({ where: { id: instituteId } }),
+      this.prisma.department.findUnique({ where: { id: departmentId } }),
+    ]);
+
+    if (!institute || !institute.isActive || institute.deletedAt) {
+      throw new NotFoundException('Institute not found or inactive');
+    }
+    if (!department || department.deletedAt) {
+      throw new NotFoundException('Department not found in master catalog');
+    }
+
+    return this.prisma.instituteDepartment.upsert({
+      where: {
+        instituteId_departmentId: {
+          instituteId,
+          departmentId,
+        },
+      },
+      create: {
+        instituteId,
+        departmentId,
+        isActive: true,
+        deletedAt: null,
+      },
+      update: {
+        isActive: true,
+        deletedAt: null,
+      },
+      include: {
+        department: true,
+        institute: { select: { id: true, name: true, code: true } },
+      },
+    });
+  }
+
+  /**
+   * Remove/deactivate department from an institute (soft delete)
+   */
+  async removeFromInstitute(instituteId: string, departmentId: string) {
+    const existing = await this.prisma.instituteDepartment.findUnique({
+      where: {
+        instituteId_departmentId: {
+          instituteId,
+          departmentId,
+        },
+      },
+    });
+
+    if (!existing) {
+      throw new NotFoundException('This department is not assigned to the institute');
+    }
+
+    return this.prisma.instituteDepartment.update({
+      where: {
+        instituteId_departmentId: {
+          instituteId,
+          departmentId,
+        },
+      },
+      data: {
+        isActive: false,
+        deletedAt: new Date(),
+      },
+    });
+  }
 }
