@@ -52,9 +52,15 @@ export class UserService {
       throw new NotFoundException('User not found');
     }
 
+    const { studentProfile, teacherProfile, ...baseUser } = user;
+
     return {
       success: true,
-      data: user,
+      data: {
+        ...baseUser,
+        ...(user.role === 'STUDENT' && studentProfile ? { studentProfile } : {}),
+        ...(user.role === 'TEACHER' && teacherProfile ? { teacherProfile } : {}),
+      },
     };
   }
 
