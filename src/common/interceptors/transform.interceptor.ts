@@ -28,14 +28,25 @@ export class TransformInterceptor<T> implements NestInterceptor<T, ApiResponse<T
 
         // If response is already an object
         if (res && typeof res === 'object' && !Array.isArray(res)) {
+          // If response is paginated (has meta & data): ensure meta is placed BEFORE data
+          if ('meta' in res && 'data' in res) {
+            return {
+              success: res.success !== undefined ? res.success : true,
+              statusCode,
+              ...(res.message && { message: res.message }),
+              meta: res.meta,
+              data: res.data,
+            };
+          }
+
           // If response already has { success, data, ... }
           if ('data' in res && 'success' in res) {
             return {
               success: true,
               statusCode,
               ...(res.message && { message: res.message }),
-              data: res.data,
               ...(res.meta && { meta: res.meta }),
+              data: res.data,
             };
           }
 
