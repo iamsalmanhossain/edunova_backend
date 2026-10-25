@@ -1,0 +1,100 @@
+import {
+  Body,
+  Controller,
+  ForbiddenException,
+  Get,
+  Param,
+  Patch,
+  Query,
+  Req,
+} from '@nestjs/common';
+import { CurrentUser } from '@nestjs/authentication';
+import { Can } from '@nestjs/authorization';
+import type { Request } from 'express';
+import { UserService } from './user.service.js';
+import { StudentPolicy } from '../authorization/policies/student.policy.js';
+import { TeacherPolicy } from '../authorization/policies/teacher.policy.js';
+import { AdminPolicy } from '../authorization/policies/admin.policy.js';
+import { UpdateUserProfileDto } from './dto/update-user-profile.dto.js';
+import { QueryUsersDto } from './dto/query-users.dto.js';
+import type { AuthenticatedUserContext } from '../auth/auth.constants.js';
+
+@Controller('users')
+export class UserController {
+  constructor(
+    private readonly userService: UserService,
+    private readonly studentPolicy: StudentPolicy,
+    private readonly teacherPolicy: TeacherPolicy,
+    private readonly adminPolicy: AdminPolicy,
+  ) {}
+
+  /**
+   * Update authenticated user's own profile (student or teacher)
+   */
+  @Can.Anyone()
+  @Patch('me/profile')
+  async updateMyProfile(
+    @CurrentUser() caller: AuthenticatedUserContext,
+    @Body() dto: UpdateUserProfileDto,
+    @Req() req: Request,
+  ) {
+    return this.userService.updateProfile(
+      caller.id,
+      dto,
+      req.ip,
+      req.headers['user-agent'],
+    );
+  }
+
+  /**
+   * List students (Teachers and Admins can view students in their institute)
+   */
+  @Can.Anyone()
+  @Get('students')
+  async listStudents(
+    @CurrentUser() caller: AuthenticatedUserContext,
+    @Query() query: QueryUsersDto,
+  ) {
+    // Only Teachers and Admins can browse students
+    if (caller.role === 'STUDENT') {
+      throw new ForbiddenException('Students are not authorized to browse student directories');
+    }
+
+    // Enforce institute scoping for non-SUPER_ADMIN
+    const instituteId =
+      caller.role === 'SUPER_ADMIN' ? query.instituteId : caller.instituteId;
+
+    return this.userService.listStudents(query, instituteId);
+  }
+
+  /**
+   * List approved teachers in institute
+   */
+  @Can.Anyone()
+  @Get('teachers')
+  async listTeachers(
+    @CurrentUser() caller: AuthenticatedUserContext,
+    @Query() query: QueryUsersDto,
+  ) {
+    const instituteId =
+      caller.role === 'SUPER_ADMIN' ? query.instituteId : caller.instituteId;
+
+    return this.userService.listTeachers(query, instituteId);
+  }
+
+  /**
+   * View user profile by ID
+   */
+  @Can(StudentPolicy, 'readProfile')
+  @Get(':id')
+  async findOne(
+    @Param('id') id: string,
+    @CurrentUser() caller: AuthenticatedUserContext,
+  ) {
+    if (!this.studentPolicy.readProfile(caller, id)) {
+      throw new ForbiddenException('You are not authorized to view this user profile');
+    }
+
+    return this.userService.findOne(id);
+  }
+}
