@@ -46,4 +46,48 @@ export class SubjectService {
     });
   }
 
+  async findAll(query: QuerySubjectDto) {
+    const page = Math.max(1, query.page || 1);
+    const limit = Math.min(100, Math.max(1, query.limit || 20));
+    const skip = (page - 1) * limit;
+
+    const where: any = {
+      deletedAt: null,
+      ...(query.departmentId && { departmentId: query.departmentId }),
+      ...(query.semester && { semester: query.semester }),
+      ...(query.search && {
+        OR: [
+          { name: { contains: query.search, mode: 'insensitive' } },
+          { code: { contains: query.search, mode: 'insensitive' } },
+        ],
+      }),
+    };
+
+    const [total, items] = await Promise.all([
+      this.prisma.subject.count({ where }),
+      this.prisma.subject.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: [{ semester: 'asc' }, { code: 'asc' }],
+        include: {
+          department: {
+            select: { id: true, name: true, code: true },
+          },
+        },
+      }),
+    ]);
+
+    return {
+      success: true,
+      meta: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+      data: items,
+    };
+  }
+
 }
