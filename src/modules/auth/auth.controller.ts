@@ -120,23 +120,7 @@ export class AuthController {
   @Can.Anyone()
   @Get('me')
   async me(@CurrentUser() user: AuthenticatedUserContext) {
-    const { id, email, name, role, status, instituteId } = user;
-    return {
-      user: {
-        id,
-        email,
-        name,
-        role,
-        status,
-        ...(instituteId ? { instituteId } : {}),
-        ...(role === 'STUDENT' && user.studentProfile
-          ? { studentProfile: user.studentProfile }
-          : {}),
-        ...(role === 'TEACHER' && user.teacherProfile
-          ? { teacherProfile: user.teacherProfile }
-          : {}),
-      },
-    };
+    return this.authService.getMe(user.id);
   }
 
   @Can.Anyone()
