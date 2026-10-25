@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
-import { IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import { IsEnum, IsInt, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator';
+import { ShiftDto } from '../../auth/dto/student-register.dto.js';
 
 export class QueryUsersDto {
   @IsOptional()
@@ -20,10 +21,29 @@ export class QueryUsersDto {
   search?: string;
 
   @IsOptional()
-  @IsString()
-  department?: string;
+  @IsUUID('4')
+  departmentId?: string;
+
+  @IsOptional()
+  @IsUUID('4')
+  instituteId?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(8)
+  semester?: number;
+
+  @IsOptional()
+  @IsEnum(ShiftDto)
+  shift?: ShiftDto;
 
   @IsOptional()
   @IsString()
-  instituteId?: string;
+  rollNo?: string;
+
+  @IsOptional()
+  @IsUUID('4')
+  subjectId?: string;
 }
