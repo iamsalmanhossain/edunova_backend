@@ -23,3 +23,9 @@ enum Gender {
   FEMALE
   OTHER
 }
+
+enum Shift {
+  FIRST_SHIFT
+  SECOND_SHIFT
+}
+
