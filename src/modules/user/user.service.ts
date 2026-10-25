@@ -1,0 +1,314 @@
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { PrismaService } from '../../core/prisma/prisma.service.js';
+import { AuditService } from '../../core/audit/audit.service.js';
+import { UpdateUserProfileDto } from './dto/update-user-profile.dto.js';
+import { QueryUsersDto } from './dto/query-users.dto.js';
+
+@Injectable()
+export class UserService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly auditService: AuditService,
+  ) {}
+
+  /**
+   * Find single user by ID with safe redacted fields
+   */
+  async findOne(id: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        phone: true,
+        avatarUrl: true,
+        role: true,
+        status: true,
+        emailVerifiedAt: true,
+        createdAt: true,
+        studentProfile: {
+          include: {
+            institute: {
+              select: { id: true, name: true, code: true },
+            },
+          },
+        },
+        teacherProfile: {
+          include: {
+            institute: {
+              select: { id: true, name: true, code: true },
+            },
+          },
+        },
+      },
+    });
+
+    if (!user || (user as any).deletedAt) {
+      throw new NotFoundException('User not found');
+    }
+
+    return {
+      success: true,
+      data: user,
+    };
+  }
+
+  /**
+   * Update profile for the authenticated user (and their respective student/teacher profile)
+   */
+  async updateProfile(
+    userId: string,
+    dto: UpdateUserProfileDto,
+    ipAddress?: string,
+    userAgent?: string,
+  ) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: {
+        studentProfile: true,
+        teacherProfile: true,
+      },
+    });
+
+    if (!user || user.deletedAt) {
+      throw new NotFoundException('User not found');
+    }
+
+    // Check phone uniqueness if phone changed
+    if (dto.phone && dto.phone !== user.phone) {
+      const existingPhone = await this.prisma.user.findFirst({
+        where: { phone: dto.phone, id: { not: userId } },
+      });
+      if (existingPhone) {
+        throw new ConflictException('This phone number is already registered to another account');
+      }
+    }
+
+    const updatedUser = await this.prisma.$transaction(async (tx) => {
+      // 1. Update basic user fields
+      await tx.user.update({
+        where: { id: userId },
+        data: {
+          ...(dto.name && { name: dto.name.trim() }),
+          ...(dto.phone !== undefined && { phone: dto.phone?.trim() || null }),
+          ...(dto.avatarUrl !== undefined && { avatarUrl: dto.avatarUrl?.trim() || null }),
+        },
+      });
+
+      // 2. Update Student Profile if caller is a Student
+      if (dto.studentProfile && user.studentProfile) {
+        const sp = dto.studentProfile;
+        await tx.studentProfile.update({
+          where: { userId },
+          data: {
+            ...(sp.rollNo !== undefined && { rollNo: sp.rollNo?.trim() || null }),
+            ...(sp.department !== undefined && { department: sp.department?.trim() || null }),
+            ...(sp.batch !== undefined && { batch: sp.batch?.trim() || null }),
+            ...(sp.semester !== undefined && { semester: sp.semester }),
+            ...(sp.shift !== undefined && { shift: sp.shift?.trim() || null }),
+            ...(sp.gender !== undefined && { gender: sp.gender as any }),
+            ...(sp.dateOfBirth !== undefined && {
+              dateOfBirth: sp.dateOfBirth ? new Date(sp.dateOfBirth) : null,
+            }),
+            ...(sp.bloodGroup !== undefined && { bloodGroup: sp.bloodGroup?.trim() || null }),
+            ...(sp.guardianName !== undefined && { guardianName: sp.guardianName?.trim() || null }),
+            ...(sp.guardianPhone !== undefined && { guardianPhone: sp.guardianPhone?.trim() || null }),
+            ...(sp.address !== undefined && { address: sp.address?.trim() || null }),
+          },
+        });
+      }
+
+      // 3. Update Teacher Profile if caller is a Teacher
+      if (dto.teacherProfile && user.teacherProfile) {
+        const tp = dto.teacherProfile;
+        await tx.teacherProfile.update({
+          where: { userId },
+          data: {
+            ...(tp.department !== undefined && { department: tp.department?.trim() || null }),
+            ...(tp.designation !== undefined && { designation: tp.designation?.trim() || null }),
+            ...(tp.qualification !== undefined && { qualification: tp.qualification?.trim() || null }),
+            ...(tp.gender !== undefined && { gender: tp.gender as any }),
+            ...(tp.bloodGroup !== undefined && { bloodGroup: tp.bloodGroup?.trim() || null }),
+            ...(tp.dateOfBirth !== undefined && {
+              dateOfBirth: tp.dateOfBirth ? new Date(tp.dateOfBirth) : null,
+            }),
+            ...(tp.dateOfJoining !== undefined && {
+              dateOfJoining: tp.dateOfJoining ? new Date(tp.dateOfJoining) : null,
+            }),
+            ...(tp.bio !== undefined && { bio: tp.bio?.trim() || null }),
+          },
+        });
+      }
+
+      return tx.user.findUnique({
+        where: { id: userId },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          phone: true,
+          avatarUrl: true,
+          role: true,
+          status: true,
+          studentProfile: true,
+          teacherProfile: true,
+        },
+      });
+    });
+
+    await this.auditService.logEvent({
+      actorId: userId,
+      action: 'USER_PROFILE_UPDATED',
+      entityType: 'User',
+      entityId: userId,
+      ipAddress,
+      userAgent,
+      metadata: { role: user.role },
+    });
+
+    return {
+      success: true,
+      message: 'Profile updated successfully',
+      data: updatedUser,
+    };
+  }
+
+  /**
+   * List students with filtering and pagination
+   */
+  async listStudents(query: QueryUsersDto, instituteId?: string) {
+    const page = Math.max(1, query.page || 1);
+    const limit = Math.min(100, Math.max(1, query.limit || 20));
+    const skip = (page - 1) * limit;
+
+    const targetInstitute = instituteId || query.instituteId;
+
+    const where: any = {
+      role: 'STUDENT',
+      deletedAt: null,
+      studentProfile: {
+        deletedAt: null,
+        ...(targetInstitute && { instituteId: targetInstitute }),
+        ...(query.department && {
+          department: { contains: query.department, mode: 'insensitive' },
+        }),
+      },
+    };
+
+    if (query.search) {
+      const search = query.search.trim();
+      where.OR = [
+        { name: { contains: search, mode: 'insensitive' } },
+        { email: { contains: search, mode: 'insensitive' } },
+        { studentProfile: { studentId: { contains: search, mode: 'insensitive' } } },
+        { studentProfile: { rollNo: { contains: search, mode: 'insensitive' } } },
+      ];
+    }
+
+    const [total, items] = await Promise.all([
+      this.prisma.user.count({ where }),
+      this.prisma.user.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { name: 'asc' },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          phone: true,
+          avatarUrl: true,
+          status: true,
+          studentProfile: {
+            include: {
+              institute: { select: { id: true, name: true, code: true } },
+            },
+          },
+        },
+      }),
+    ]);
+
+    return {
+      success: true,
+      data: items,
+      meta: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
+  }
+
+  /**
+   * List teachers (approved teachers in institute)
+   */
+  async listTeachers(query: QueryUsersDto, instituteId?: string) {
+    const page = Math.max(1, query.page || 1);
+    const limit = Math.min(100, Math.max(1, query.limit || 20));
+    const skip = (page - 1) * limit;
+
+    const targetInstitute = instituteId || query.instituteId;
+
+    const where: any = {
+      role: 'TEACHER',
+      deletedAt: null,
+      teacherProfile: {
+        deletedAt: null,
+        approvalStatus: 'APPROVED',
+        ...(targetInstitute && { instituteId: targetInstitute }),
+        ...(query.department && {
+          department: { contains: query.department, mode: 'insensitive' },
+        }),
+      },
+    };
+
+    if (query.search) {
+      const search = query.search.trim();
+      where.OR = [
+        { name: { contains: search, mode: 'insensitive' } },
+        { email: { contains: search, mode: 'insensitive' } },
+        { teacherProfile: { designation: { contains: search, mode: 'insensitive' } } },
+      ];
+    }
+
+    const [total, items] = await Promise.all([
+      this.prisma.user.count({ where }),
+      this.prisma.user.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { name: 'asc' },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          phone: true,
+          avatarUrl: true,
+          status: true,
+          teacherProfile: {
+            include: {
+              institute: { select: { id: true, name: true, code: true } },
+            },
+          },
+        },
+      }),
+    ]);
+
+    return {
+      success: true,
+      data: items,
+      meta: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
+  }
+}
