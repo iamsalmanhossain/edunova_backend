@@ -60,6 +60,17 @@ export class UserController {
       throw new ForbiddenException('Students are not authorized to browse student directories');
     }
 
+    // STRICT TEACHER BOUNDARY:
+    // A teacher can ONLY see students from their OWN institute, department, and shift!
+    if (caller.role === 'TEACHER') {
+      if (!caller.teacherProfile?.departmentId || !caller.teacherProfile?.shift) {
+        throw new ForbiddenException('Teacher profile is not assigned to a department or shift');
+      }
+      query.instituteId = caller.instituteId;
+      query.departmentId = caller.teacherProfile.departmentId;
+      query.shift = caller.teacherProfile.shift as any;
+    }
+
     // Enforce institute scoping for non-SUPER_ADMIN
     const instituteId =
       caller.role === 'SUPER_ADMIN' ? query.instituteId : caller.instituteId;
