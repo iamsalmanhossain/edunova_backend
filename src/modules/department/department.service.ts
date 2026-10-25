@@ -33,7 +33,133 @@ export class DepartmentService {
   /**
    * List departments. If instituteId is passed, returns only departments offered by that institute!
    */
-  async findOne(id: string) {
-    return this.prisma.department.findUnique({ where: { id } });
+  async findAll(query: QueryDepartmentDto) {
+    const page = Math.max(1, query.page || 1);
+    const limit = Math.min(100, Math.max(1, query.limit || 20));
+    const skip = (page - 1) * limit;
+
+    // If querying for a specific institute (e.g. student/teacher registration dropdown)
+    if (query.instituteId) {
+      const institute = await this.prisma.institute.findUnique({
+        where: { id: query.instituteId },
+      });
+      if (!institute || !institute.isActive || institute.deletedAt) {
+        throw new NotFoundException('Institute not found or inactive');
+      }
+
+      const where: any = {
+        instituteId: query.instituteId,
+        isActive: true,
+        deletedAt: null,
+        department: {
+          deletedAt: null,
+          ...(query.search && {
+            OR: [
+              { name: { contains: query.search, mode: 'insensitive' } },
+              { code: { contains: query.search, mode: 'insensitive' } },
+            ],
+          }),
+        },
+      };
+
+      const [total, assigned] = await Promise.all([
+        this.prisma.instituteDepartment.count({ where }),
+        this.prisma.instituteDepartment.findMany({
+          where,
+          skip,
+          take: limit,
+          include: {
+            department: {
+              include: {
+                _count: { select: { subjects: true } },
+              },
+            },
+          },
+          orderBy: { department: { name: 'asc' } },
+        }),
+      ]);
+
+      return {
+        success: true,
+        meta: {
+          page,
+          limit,
+          total,
+          totalPages: Math.ceil(total / limit),
+        },
+        data: assigned.map((item) => ({
+          ...item.department,
+          instituteDepartmentId: item.id,
+        })),
+      };
+    }
+
+    // Otherwise return global master catalog
+    const where: any = {
+      deletedAt: null,
+      ...(query.search && {
+        OR: [
+          { name: { contains: query.search, mode: 'insensitive' } },
+          { code: { contains: query.search, mode: 'insensitive' } },
+        ],
+      }),
+    };
+
+    const [total, items] = await Promise.all([
+      this.prisma.department.count({ where }),
+      this.prisma.department.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { name: 'asc' },
+        include: {
+          _count: {
+            select: {
+              subjects: true,
+              instituteDepartments: true,
+              studentProfiles: true,
+              teacherProfiles: true,
+            },
+          },
+        },
+      }),
+    ]);
+
+    return {
+      success: true,
+      meta: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+      data: items,
+    };
   }
+
+  async findOne(id: string) {
+    const dept = await this.prisma.department.findUnique({
+      where: { id },
+      include: {
+        subjects: {
+          where: { deletedAt: null },
+          orderBy: [{ semester: 'asc' }, { code: 'asc' }],
+        },
+        _count: {
+          select: {
+            instituteDepartments: true,
+            studentProfiles: true,
+            teacherProfiles: true,
+          },
+        },
+      },
+    });
+
+    if (!dept || dept.deletedAt) {
+      throw new NotFoundException('Department not found');
+    }
+
+    return dept;
+  }
+
 }
