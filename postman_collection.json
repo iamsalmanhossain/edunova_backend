@@ -1,7 +1,7 @@
 {
   "info": {
-    "name": "Edunova IMS - Production Auth & Authz API",
-    "description": "Complete production testing collection for Edunova Institute Management System with clean, readable JSON request bodies.",
+    "name": "Edunova Backend API (Master Catalog + CRUD + Soft Delete)",
+    "description": "Edunova IMS Production API Collection v2.0 - Master Catalog & Soft Delete",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -39,6 +39,21 @@
       "key": "targetUserId",
       "value": "",
       "type": "string"
+    },
+    {
+      "key": "departmentId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "subjectId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "instituteId",
+      "value": "",
+      "type": "string"
     }
   ],
   "item": [
@@ -54,8 +69,13 @@
         ],
         "url": {
           "raw": "{{baseUrl}}/admin/bootstrap",
-          "host": ["{{baseUrl}}"],
-          "path": ["admin", "bootstrap"]
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "bootstrap"
+          ]
         },
         "description": "Bootstraps initial SUPER_ADMIN using credentials configured in .env (ADMIN_BOOTSTRAP_ENABLED=true)."
       }
@@ -94,8 +114,14 @@
         },
         "url": {
           "raw": "{{baseUrl}}/auth/register/student",
-          "host": ["{{baseUrl}}"],
-          "path": ["auth", "register", "student"]
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "register",
+            "student"
+          ]
         },
         "description": "Registers a new student account. A 6-digit OTP will be dispatched to the email."
       }
@@ -131,8 +157,14 @@
         },
         "url": {
           "raw": "{{baseUrl}}/auth/register/teacher",
-          "host": ["{{baseUrl}}"],
-          "path": ["auth", "register", "teacher"]
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "register",
+            "teacher"
+          ]
         },
         "description": "Registers a teacher profile with PENDING approval status."
       }
@@ -161,8 +193,13 @@
         },
         "url": {
           "raw": "{{baseUrl}}/auth/verify-email",
-          "host": ["{{baseUrl}}"],
-          "path": ["auth", "verify-email"]
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "verify-email"
+          ]
         },
         "description": "Replace '123456' with the 6-digit OTP printed in your server console log."
       }
@@ -191,8 +228,13 @@
         },
         "url": {
           "raw": "{{baseUrl}}/auth/verify-email",
-          "host": ["{{baseUrl}}"],
-          "path": ["auth", "verify-email"]
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "verify-email"
+          ]
         },
         "description": "Verifies teacher's email address."
       }
@@ -220,8 +262,13 @@
         },
         "url": {
           "raw": "{{baseUrl}}/auth/resend-email-otp",
-          "host": ["{{baseUrl}}"],
-          "path": ["auth", "resend-email-otp"]
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "resend-email-otp"
+          ]
         },
         "description": "Requests a new OTP."
       }
@@ -282,8 +329,13 @@
         },
         "url": {
           "raw": "{{baseUrl}}/auth/login",
-          "host": ["{{baseUrl}}"],
-          "path": ["auth", "login"]
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "login"
+          ]
         },
         "description": "Logs in the student and automatically sets accessToken and refreshToken."
       }
@@ -344,8 +396,13 @@
         },
         "url": {
           "raw": "{{baseUrl}}/auth/login",
-          "host": ["{{baseUrl}}"],
-          "path": ["auth", "login"]
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "login"
+          ]
         },
         "description": "Logs in the approved teacher and automatically sets accessToken and refreshToken."
       }
@@ -430,8 +487,13 @@
         ],
         "url": {
           "raw": "{{baseUrl}}/auth/me",
-          "host": ["{{baseUrl}}"],
-          "path": ["auth", "me"]
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "me"
+          ]
         },
         "description": "Returns current authenticated caller's profile context."
       }
@@ -486,8 +548,13 @@
         },
         "url": {
           "raw": "{{baseUrl}}/auth/refresh",
-          "host": ["{{baseUrl}}"],
-          "path": ["auth", "refresh"]
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "refresh"
+          ]
         },
         "description": "Rotates refresh token and issues a new access token."
       }
@@ -504,8 +571,13 @@
         ],
         "url": {
           "raw": "{{baseUrl}}/auth/sessions",
-          "host": ["{{baseUrl}}"],
-          "path": ["auth", "sessions"]
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "sessions"
+          ]
         },
         "description": "Lists all active device sessions for current user."
       }
@@ -537,8 +609,13 @@
         },
         "url": {
           "raw": "{{baseUrl}}/auth/logout",
-          "host": ["{{baseUrl}}"],
-          "path": ["auth", "logout"]
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "logout"
+          ]
         },
         "description": "Invalidates current refresh token."
       }
@@ -555,8 +632,13 @@
         ],
         "url": {
           "raw": "{{baseUrl}}/auth/logout-all",
-          "host": ["{{baseUrl}}"],
-          "path": ["auth", "logout-all"]
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "logout-all"
+          ]
         },
         "description": "Revokes all refresh tokens and active sessions."
       }
@@ -584,8 +666,13 @@
         },
         "url": {
           "raw": "{{baseUrl}}/auth/forgot-password",
-          "host": ["{{baseUrl}}"],
-          "path": ["auth", "forgot-password"]
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "forgot-password"
+          ]
         },
         "description": "Sends a 6-digit password reset OTP."
       }
@@ -615,8 +702,13 @@
         },
         "url": {
           "raw": "{{baseUrl}}/auth/reset-password",
-          "host": ["{{baseUrl}}"],
-          "path": ["auth", "reset-password"]
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "reset-password"
+          ]
         },
         "description": "Verifies reset OTP and updates password."
       }
@@ -649,8 +741,14 @@
         ],
         "url": {
           "raw": "{{baseUrl}}/admin/teachers/pending",
-          "host": ["{{baseUrl}}"],
-          "path": ["admin", "teachers", "pending"]
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "teachers",
+            "pending"
+          ]
         },
         "description": "Must be run using Admin accessToken."
       }
@@ -667,8 +765,15 @@
         ],
         "url": {
           "raw": "{{baseUrl}}/admin/teachers/{{teacherProfileId}}/approve",
-          "host": ["{{baseUrl}}"],
-          "path": ["admin", "teachers", "{{teacherProfileId}}", "approve"]
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "teachers",
+            "{{teacherProfileId}}",
+            "approve"
+          ]
         },
         "description": "Approves the pending teacher."
       }
@@ -700,8 +805,15 @@
         },
         "url": {
           "raw": "{{baseUrl}}/admin/teachers/{{teacherProfileId}}/reject",
-          "host": ["{{baseUrl}}"],
-          "path": ["admin", "teachers", "{{teacherProfileId}}", "reject"]
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "teachers",
+            "{{teacherProfileId}}",
+            "reject"
+          ]
         },
         "description": "Rejects the pending teacher with a documented reason."
       }
@@ -733,8 +845,15 @@
         },
         "url": {
           "raw": "{{baseUrl}}/admin/users/{{targetUserId}}/status",
-          "host": ["{{baseUrl}}"],
-          "path": ["admin", "users", "{{targetUserId}}", "status"]
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "users",
+            "{{targetUserId}}",
+            "status"
+          ]
         },
         "description": "Updates account status to SUSPENDED, PENDING, ACTIVE, or DEACTIVATED."
       }
@@ -746,14 +865,36 @@
         "header": [],
         "url": {
           "raw": "{{baseUrl}}/institutes?page=1&limit=20",
-          "host": ["{{baseUrl}}"],
-          "path": ["institutes"],
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "institutes"
+          ],
           "query": [
-            { "key": "page", "value": "1" },
-            { "key": "limit", "value": "20" },
-            { "key": "search", "value": "", "disabled": true },
-            { "key": "division", "value": "Dhaka", "disabled": true },
-            { "key": "district", "value": "Kishoreganj", "disabled": true }
+            {
+              "key": "page",
+              "value": "1"
+            },
+            {
+              "key": "limit",
+              "value": "20"
+            },
+            {
+              "key": "search",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "division",
+              "value": "Dhaka",
+              "disabled": true
+            },
+            {
+              "key": "district",
+              "value": "Kishoreganj",
+              "disabled": true
+            }
           ]
         },
         "description": "Public directory of institutes for registration dropdown, search, and filtering."
@@ -766,8 +907,13 @@
         "header": [],
         "url": {
           "raw": "{{baseUrl}}/institutes/cd5640eb-113b-4f01-855d-8a964b454d42",
-          "host": ["{{baseUrl}}"],
-          "path": ["institutes", "cd5640eb-113b-4f01-855d-8a964b454d42"]
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "institutes",
+            "cd5640eb-113b-4f01-855d-8a964b454d42"
+          ]
         },
         "description": "Returns institute details with enrolled student and teacher counts."
       }
@@ -777,8 +923,14 @@
       "request": {
         "method": "POST",
         "header": [
-          { "key": "Authorization", "value": "Bearer {{accessToken}}" },
-          { "key": "Content-Type", "value": "application/json" }
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
         ],
         "body": {
           "mode": "raw",
@@ -791,12 +943,20 @@
             "website": "https://dpi.gov.bd",
             "isActive": true
           },
-          "options": { "raw": { "language": "json" } }
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
         },
         "url": {
           "raw": "{{baseUrl}}/institutes",
-          "host": ["{{baseUrl}}"],
-          "path": ["institutes"]
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "institutes"
+          ]
         },
         "description": "Admin creates a new institute in the system."
       }
@@ -806,8 +966,14 @@
       "request": {
         "method": "PATCH",
         "header": [
-          { "key": "Authorization", "value": "Bearer {{accessToken}}" },
-          { "key": "Content-Type", "value": "application/json" }
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
         ],
         "body": {
           "mode": "raw",
@@ -815,12 +981,21 @@
             "website": "https://kishoreganj.polytech.gov.bd",
             "isActive": true
           },
-          "options": { "raw": { "language": "json" } }
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
         },
         "url": {
           "raw": "{{baseUrl}}/institutes/cd5640eb-113b-4f01-855d-8a964b454d42",
-          "host": ["{{baseUrl}}"],
-          "path": ["institutes", "cd5640eb-113b-4f01-855d-8a964b454d42"]
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "institutes",
+            "cd5640eb-113b-4f01-855d-8a964b454d42"
+          ]
         },
         "description": "Admin updates institute details or toggles active status."
       }
@@ -830,8 +1005,14 @@
       "request": {
         "method": "PATCH",
         "header": [
-          { "key": "Authorization", "value": "Bearer {{accessToken}}" },
-          { "key": "Content-Type", "value": "application/json" }
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
         ],
         "body": {
           "mode": "raw",
@@ -850,12 +1031,22 @@
               "address": "Dhaka, Bangladesh"
             }
           },
-          "options": { "raw": { "language": "json" } }
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
         },
         "url": {
           "raw": "{{baseUrl}}/users/me/profile",
-          "host": ["{{baseUrl}}"],
-          "path": ["users", "me", "profile"]
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "users",
+            "me",
+            "profile"
+          ]
         },
         "description": "Allows logged-in student or teacher to update their profile details."
       }
@@ -865,17 +1056,39 @@
       "request": {
         "method": "GET",
         "header": [
-          { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
         ],
         "url": {
           "raw": "{{baseUrl}}/users/students?page=1&limit=20",
-          "host": ["{{baseUrl}}"],
-          "path": ["users", "students"],
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "users",
+            "students"
+          ],
           "query": [
-            { "key": "page", "value": "1" },
-            { "key": "limit", "value": "20" },
-            { "key": "search", "value": "", "disabled": true },
-            { "key": "department", "value": "Computer Science & Technology", "disabled": true }
+            {
+              "key": "page",
+              "value": "1"
+            },
+            {
+              "key": "limit",
+              "value": "20"
+            },
+            {
+              "key": "search",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "department",
+              "value": "Computer Science & Technology",
+              "disabled": true
+            }
           ]
         },
         "description": "Allows teachers and admins to view students enrolled in their institute."
@@ -886,16 +1099,34 @@
       "request": {
         "method": "GET",
         "header": [
-          { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
         ],
         "url": {
           "raw": "{{baseUrl}}/users/teachers?page=1&limit=20",
-          "host": ["{{baseUrl}}"],
-          "path": ["users", "teachers"],
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "users",
+            "teachers"
+          ],
           "query": [
-            { "key": "page", "value": "1" },
-            { "key": "limit", "value": "20" },
-            { "key": "department", "value": "Computer Science & Technology", "disabled": true }
+            {
+              "key": "page",
+              "value": "1"
+            },
+            {
+              "key": "limit",
+              "value": "20"
+            },
+            {
+              "key": "department",
+              "value": "Computer Science & Technology",
+              "disabled": true
+            }
           ]
         },
         "description": "Directory of approved teachers in the institute."
@@ -906,17 +1137,39 @@
       "request": {
         "method": "GET",
         "header": [
-          { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
         ],
         "url": {
           "raw": "{{baseUrl}}/admin/audit-logs?page=1&limit=20",
-          "host": ["{{baseUrl}}"],
-          "path": ["admin", "audit-logs"],
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "audit-logs"
+          ],
           "query": [
-            { "key": "page", "value": "1" },
-            { "key": "limit", "value": "20" },
-            { "key": "action", "value": "", "disabled": true },
-            { "key": "actorId", "value": "", "disabled": true }
+            {
+              "key": "page",
+              "value": "1"
+            },
+            {
+              "key": "limit",
+              "value": "20"
+            },
+            {
+              "key": "action",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "key": "actorId",
+              "value": "",
+              "disabled": true
+            }
           ]
         },
         "description": "Administrator security audit logs with timestamps and IP records."
