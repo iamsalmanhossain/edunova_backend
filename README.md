@@ -131,3 +131,20 @@ pnpm run lint
 - **Data Protection:** Business entities (`Institute`, `Department`, `Subject`) utilize non-destructive soft deletes with nullable `deletedAt` timestamps.
 - **Enrollment Safety Guard:** Institutes and Departments cannot be deleted if active students or teachers are currently enrolled.
 - **Restoration Endpoint:** Archived records can be restored via administrative `POST /api/v1/<entities>/:id/restore` routes.
+
+
+### Standardized Pagination Envelope
+All paginated directory responses strictly place `meta` before `data` in serialized JSON payloads:
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "meta": {
+    "page": 1,
+    "limit": 20,
+    "total": 50,
+    "totalPages": 3
+  },
+  "data": [ ... ]
+}
+```
