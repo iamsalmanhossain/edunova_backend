@@ -1,0 +1,17 @@
+model Department {
+  id          String    @id @default(uuid()) @db.Uuid
+  name        String    @db.VarChar(100)
+  code        String    @unique @db.VarChar(30)
+  description String?   @db.Text
+  deletedAt   DateTime? @map("deleted_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  subjects             Subject[]
+  instituteDepartments InstituteDepartment[]
+  studentProfiles      StudentProfile[]
+  teacherProfiles      TeacherProfile[]
+
+  @@index([deletedAt])
+  @@map("departments")
+}
