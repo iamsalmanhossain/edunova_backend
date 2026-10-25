@@ -253,6 +253,78 @@
               ]
             }
           }
+        },
+        {
+          "name": "03. Get Institute by ID (Public)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/institutes/{{instituteId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "institutes",
+                "{{instituteId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "04. Update Institute (Admin - Correct typo or details)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Dhaka Polytechnic Institute (Main Campus)\",\n  \"address\": \"Tejgaon I/A, Dhaka-1208, Bangladesh\",\n  \"website\": \"https://dpi.edu.bd\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/institutes/{{instituteId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "institutes",
+                "{{instituteId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "05. Soft Delete Institute (Admin)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/institutes/{{instituteId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "institutes",
+                "{{instituteId}}"
+              ]
+            }
+          }
         }
       ]
     }
