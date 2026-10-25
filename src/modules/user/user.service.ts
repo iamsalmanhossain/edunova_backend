@@ -107,10 +107,11 @@ export class UserService {
           where: { userId },
           data: {
             ...(sp.rollNo !== undefined && { rollNo: sp.rollNo?.trim() || null }),
-            ...(sp.department !== undefined && { department: sp.department?.trim() || null }),
-            ...(sp.batch !== undefined && { batch: sp.batch?.trim() || null }),
+            ...(sp.registrationNo !== undefined && { registrationNo: sp.registrationNo?.trim() || null }),
+            ...(sp.departmentId !== undefined && { departmentId: sp.departmentId }),
+            ...(sp.session !== undefined && { session: sp.session?.trim() || null }),
             ...(sp.semester !== undefined && { semester: sp.semester }),
-            ...(sp.shift !== undefined && { shift: sp.shift?.trim() || null }),
+            ...(sp.shift !== undefined && { shift: sp.shift as any }),
             ...(sp.gender !== undefined && { gender: sp.gender as any }),
             ...(sp.dateOfBirth !== undefined && {
               dateOfBirth: sp.dateOfBirth ? new Date(sp.dateOfBirth) : null,
@@ -129,7 +130,8 @@ export class UserService {
         await tx.teacherProfile.update({
           where: { userId },
           data: {
-            ...(tp.department !== undefined && { department: tp.department?.trim() || null }),
+            ...(tp.departmentId !== undefined && { departmentId: tp.departmentId }),
+            ...(tp.shift !== undefined && { shift: tp.shift as any }),
             ...(tp.designation !== undefined && { designation: tp.designation?.trim() || null }),
             ...(tp.qualification !== undefined && { qualification: tp.qualification?.trim() || null }),
             ...(tp.gender !== undefined && { gender: tp.gender as any }),
@@ -155,8 +157,16 @@ export class UserService {
           avatarUrl: true,
           role: true,
           status: true,
-          studentProfile: true,
-          teacherProfile: true,
+          studentProfile: {
+            include: {
+              department: { select: { id: true, name: true, code: true } },
+            },
+          },
+          teacherProfile: {
+            include: {
+              department: { select: { id: true, name: true, code: true } },
+            },
+          },
         },
       });
     });
@@ -171,10 +181,16 @@ export class UserService {
       metadata: { role: user.role },
     });
 
+    const { studentProfile, teacherProfile, ...baseUser } = updatedUser!;
+
     return {
       success: true,
       message: 'Profile updated successfully',
-      data: updatedUser,
+      data: {
+        ...baseUser,
+        ...(user.role === 'STUDENT' && studentProfile ? { studentProfile } : {}),
+        ...(user.role === 'TEACHER' && teacherProfile ? { teacherProfile } : {}),
+      },
     };
   }
 
