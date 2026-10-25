@@ -1,13 +1,72 @@
 import { Module } from '@nestjs/common';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+
+import configuration from './core/config/configuration.js';
+import { validateEnvironment } from './core/config/env.validation.js';
+
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
-import { ConfigModule } from '@nestjs/config';
-import { PrismaModule } from './prisma/prisma.module.js';
-import { UserModule } from './user/user.module.js';
+
+import { PrismaModule } from './core/prisma/prisma.module.js';
+import { RedisModule } from './core/redis/redis.module.js';
+import { EmailModule } from './core/email/email.module.js';
+import { AuditModule } from './core/audit/audit.module.js';
+import { AuthModule } from './modules/auth/auth.module.js';
+import { AuthorizationModule } from './modules/authorization/authorization.module.js';
+import { AdminModule } from './modules/admin/admin.module.js';
+import { UserModule } from './modules/user/user.module.js';
+import { InstituteModule } from './modules/institute/institute.module.js';
+
+import { GlobalExceptionFilter } from './common/filters/http-exception.filter.js';
+import { TransformInterceptor } from './common/interceptors/transform.interceptor.js';
 
 @Module({
-  imports: [ConfigModule.forRoot({ isGlobal: true }), PrismaModule, UserModule],
+  imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+      load: [configuration],
+      validate: validateEnvironment,
+    }),
+    ThrottlerModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        throttlers: [
+          {
+            name: 'default',
+            ttl: config.get<number>('throttle.ttlSeconds', 60) * 1000,
+            limit: config.get<number>('throttle.limit', 100),
+          },
+        ],
+      }),
+    }),
+    PrismaModule,
+    RedisModule,
+    EmailModule,
+    AuditModule,
+    AuthModule,
+    AuthorizationModule,
+    AdminModule,
+    UserModule,
+    InstituteModule,
+  ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [
+    AppService,
+    {
+      provide: APP_GUARD,
+      useClass: ThrottlerGuard,
+    },
+    {
+      provide: APP_FILTER,
+      useClass: GlobalExceptionFilter,
+    },
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: TransformInterceptor,
+    },
+  ],
 })
 export class AppModule {}
