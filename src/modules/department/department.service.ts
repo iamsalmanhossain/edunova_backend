@@ -214,4 +214,18 @@ export class DepartmentService {
     });
   }
 
+  async restore(id: string) {
+    const dept = await this.prisma.department.findUnique({ where: { id } });
+    if (!dept) throw new NotFoundException('Department not found');
+    if (!dept.deletedAt) throw new ConflictException('Department is not deleted');
+
+    return this.prisma.department.update({
+      where: { id },
+      data: { deletedAt: null },
+    });
+  }
+
+  /**
+   * Assign a master department to an institute
+   */
 }
