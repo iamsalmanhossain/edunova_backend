@@ -797,6 +797,81 @@
           }
         }
       ]
+    },
+    {
+      "name": "05. Student & Teacher Registration",
+      "item": [
+        {
+          "name": "01. Register Student (Roll No + Dept + Shift)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Tanvir Ahmed\",\n  \"email\": \"tanvir.student@gmail.com\",\n  \"password\": \"SecurePass123!@#\",\n  \"instituteId\": \"{{instituteId}}\",\n  \"departmentId\": \"{{departmentId}}\",\n  \"shift\": \"FIRST_SHIFT\",\n  \"semester\": 4,\n  \"rollNo\": \"619820\",\n  \"registrationNo\": \"1502123456\",\n  \"session\": \"2022-2023\",\n  \"phone\": \"01712345678\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/register/student",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register",
+                "student"
+              ]
+            }
+          }
+        },
+        {
+          "name": "02. Register Teacher (Dept + Shift)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.profile && res.data.profile.id) {",
+                  "    pm.environment.set('teacherProfileId', res.data.profile.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Engr. Rafiqul Islam\",\n  \"email\": \"rafiqul.teacher@gmail.com\",\n  \"password\": \"SecurePass123!@#\",\n  \"instituteId\": \"{{instituteId}}\",\n  \"departmentId\": \"{{departmentId}}\",\n  \"shift\": \"FIRST_SHIFT\",\n  \"designation\": \"Senior Instructor\",\n  \"phone\": \"01812345678\",\n  \"employeeId\": \"EMP-DPI-CST-101\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/register/teacher",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register",
+                "teacher"
+              ]
+            }
+          }
+        }
+      ]
     }
   ]
 }
