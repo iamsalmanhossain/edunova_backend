@@ -1,114 +1,121 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Edunova Institute Management System (IMS) - Backend
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+Production-ready NestJS (v12) backend with PostgreSQL (Neon), Prisma 7, Redis, official `@nestjs/authentication`, `@nestjs/authorization`, and `@nestjs/throttler`.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+---
 
-## Description
+## 1. Architecture Overview
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+### Authentication System (`@nestjs/authentication`)
+- **Access Tokens:** Signed via `TokenService` using HMAC-SHA256 with short configurable lifetimes (`15m`). Verified through `JwtAuthProvider` (extending `JwtBearerProvider`).
+- **Refresh Tokens & Rotation:** State persisted through `RedisRefreshTokenStore` implementing the official `RefreshTokenStore` contract. Automatically enforces:
+  - Token family tracking.
+  - Automatic single-use rotation.
+  - Stolen token reuse detection (family revocation).
+  - Session revocation (`/auth/logout`, `/auth/logout-all`).
+- **Password Security:** Salted and hashed using **Argon2id** (OWASP recommended parameters: 64MB memory, 3 iterations, 4 parallelism).
+- **Email Verification & Password Recovery:** Single-use numeric OTPs backed by Redis with server-side HMAC pepper hashing, attempt limits, and resend cooldowns.
 
-## Project setup
+### Authorization System (`@nestjs/authorization`)
+- **Deny-by-default:** Protected routes declare policy checks using `@Can(PolicyClass, 'ability')` or `@Can.Anyone()`. Unchecked routes are automatically blocked by `AuthorizationGuard`.
+- **Policy-Based Access Control:**
+  - `StudentPolicy`: Restricts students to their own profiles and academic records.
+  - `TeacherPolicy`: Enforces teacher approval requirements (`approvalStatus === 'APPROVED'`) and institute boundaries.
+  - `AdminPolicy`: Enforces administrative boundaries within assigned institutes and super-admin privileges.
 
+---
+
+## 2. API Endpoints
+
+### Authentication & Registration
+| Method | Endpoint | Access | Rate Limit | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `POST` | `/api/auth/register/student` | Public | 5 req / min | Register student (assigns `STUDENT` role, creates profile, sends OTP) |
+| `POST` | `/api/auth/register/teacher` | Public | 5 req / min | Register teacher (assigns `TEACHER` role, `PENDING` approval, sends OTP) |
+| `POST` | `/api/auth/verify-email` | Public | 5 req / min | Verify email using single-use Redis OTP |
+| `POST` | `/api/auth/resend-email-otp` | Public | 3 req / min | Request new OTP (enforces 60s cooldown & anti-enumeration) |
+| `POST` | `/api/auth/login` | Public | 5 req / min | Authenticate user, checks active & verified status, issues tokens |
+| `POST` | `/api/auth/refresh` | Public | 20 req / min | Rotate refresh token with reuse detection |
+| `POST` | `/api/auth/logout` | Authenticated | - | Revoke current session |
+| `POST` | `/api/auth/logout-all` | Authenticated | - | Invalidate all sessions across all devices |
+| `POST` | `/api/auth/forgot-password` | Public | 3 req / min | Request password reset code (anti-enumeration) |
+| `POST` | `/api/auth/reset-password` | Public | 5 req / min | Verify reset OTP, set new password, invalidate all sessions |
+| `GET` | `/api/auth/me` | Authenticated | - | Return current authenticated user profile context |
+| `GET` | `/api/auth/sessions` | Authenticated | - | View all active sessions |
+| `DELETE`| `/api/auth/sessions/:id` | Authenticated | - | Revoke specific session |
+
+### Administration
+| Method | Endpoint | Policy Check | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/admin/teachers/pending` | `AdminPolicy.approveTeacher` | List pending teacher registrations in institute |
+| `PATCH` | `/api/admin/teachers/:id/approve` | `AdminPolicy.approveTeacher` | Approve teacher account and activate permissions |
+| `PATCH` | `/api/admin/teachers/:id/reject` | `AdminPolicy.approveTeacher` | Reject teacher account with reason |
+| `PATCH` | `/api/admin/users/:id/status` | `AdminPolicy.manageUsers` | Update account status (`ACTIVE`, `SUSPENDED`, `DEACTIVATED`) |
+| `POST` | `/api/admin/bootstrap` | Config-enabled | Initial system administrator bootstrap |
+
+---
+
+## 3. Environment Variables Configuration
+
+Copy `.env.example` to `.env` and configure:
+
+| Variable | Required | Description | Example / Default |
+| :--- | :---: | :--- | :--- |
+| `PORT` | No | Server listening port | `5000` |
+| `NODE_ENV` | No | Environment (`development`, `production`, `test`) | `development` |
+| `API_PREFIX` | No | Global HTTP route prefix | `api` |
+| `DATABASE_URL` | **Yes** | Neon PostgreSQL connection string | `postgresql://...` |
+| `REDIS_URL` | **Yes** | Redis connection URI | `redis://127.0.0.1:6379` |
+| `REDIS_KEY_PREFIX` | No | Namespace prefix for Redis keys | `ims:` |
+| `AUTH_ACCESS_TOKEN_SECRET` | **Yes** | JWT signing secret (min 32 chars) | Generated with `openssl rand -hex 32` |
+| `AUTH_ACCESS_TOKEN_TTL` | No | Access token expiration duration | `15m` |
+| `AUTH_REFRESH_TOKEN_TTL` | No | Refresh token expiration duration | `7d` |
+| `AUTH_ISSUER` | No | JWT issuer claim | `edunova-backend` |
+| `AUTH_AUDIENCE` | No | JWT audience claim | `edunova-frontend` |
+| `EMAIL_OTP_PEPPER` | **Yes** | Cryptographic pepper for OTP HMAC | Generated with `openssl rand -hex 32` |
+| `EMAIL_OTP_TTL_SECONDS` | No | OTP expiration lifetime | `300` |
+| `EMAIL_OTP_RESEND_COOLDOWN_SECONDS` | No | Resend delay between OTP requests | `60` |
+| `EMAIL_OTP_MAX_ATTEMPTS` | No | Max invalid OTP attempts before expiry | `5` |
+| `EMAIL_OTP_LENGTH` | No | Number of digits in generated OTP | `6` |
+| `CORS_ORIGINS` | No | Comma-separated allowed frontend origins | `http://localhost:3000` |
+| `THROTTLE_TTL_SECONDS` | No | Rate limit observation window | `60` |
+| `THROTTLE_LIMIT` | No | Global requests allowed in window | `100` |
+
+---
+
+## 4. How to Run
+
+### Install Dependencies
 ```bash
-$ pnpm install
+pnpm install
 ```
 
-## Compile and run the project
-
+### Database Migrations & Seeding
 ```bash
-# development
-$ pnpm run start
+# Check database migration status
+pnpm exec prisma migrate status --config prisma7.config.ts
 
-# watch mode
-$ pnpm run start:dev
-
-# production mode
-$ pnpm run start:prod
+# Seed default institute (Kishoreganj Polytechnic Institute)
+npx tsx prisma/seed.ts
 ```
 
-## Run tests
-
+### Build & Run
 ```bash
-# unit tests
-$ pnpm run test
+# Compile TypeScript
+pnpm run build
 
-# e2e tests
-$ pnpm run test:e2e
+# Start development server with file watching
+pnpm run start:dev
 
-# test coverage
-$ pnpm run test:cov
+# Start production server
+pnpm run start:prod
 ```
 
-## Deployment
-
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
-
+### Run Tests & Linter
 ```bash
-$ pnpm install -g @nestjs/mau
-$ mau deploy
+# Run unit and integration test suite
+pnpm run test
+
+# Run linter
+pnpm run lint
 ```
-
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
-
-## Observability
-
-In production applications, observability is essential for understanding how your system behaves, detecting issues early, and maintaining reliable performance.
-
-[NestJS Observe](https://observe.nestjs.com) automatically instruments your NestJS application, giving you deep visibility into your system with minimal setup:
-
-- **Distributed tracing:** Follow requests across services and understand how they flow through your system.
-- **Waterfall analysis:** Visualize request execution and identify slow operations, bottlenecks, and unexpected delays.
-- **Performance analysis:** Analyze application performance in real time and quickly pinpoint areas that need optimization.
-- **Metrics:** Track key application and infrastructure metrics to understand system health and performance trends.
-- **Logging:** Centralize and correlate logs with traces and other telemetry to make debugging easier.
-- **Error tracking:** Detect errors quickly and investigate their root causes with the surrounding context.
-- **SLA monitoring:** Track service-level objectives and identify when your application is approaching or exceeding defined thresholds.
-- **Alarms and alerts:** Set up alerts for critical errors, performance degradation, SLA violations, and other anomalies so your team can react quickly.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Auto-instrument your application with [NestJS Observer](https://observer.nestjs.com). Distributed tracing, metrics, and logging made easy. Error tracking and performance monitoring for your NestJS applications.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
