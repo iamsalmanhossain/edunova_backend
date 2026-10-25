@@ -69,6 +69,12 @@ export class InstituteService {
 
     return {
       success: true,
+      meta: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
       data: items.map((inst) => ({
         id: inst.id,
         name: inst.name,
@@ -83,12 +89,6 @@ export class InstituteService {
         studentCount: inst._count.studentProfiles,
         teacherCount: inst._count.teacherProfiles,
       })),
-      meta: {
-        page,
-        limit,
-        total,
-        totalPages: Math.ceil(total / limit),
-      },
     };
   }
 
@@ -108,7 +108,7 @@ export class InstituteService {
       },
     });
 
-    if (!institute) {
+    if (!institute || institute.deletedAt) {
       throw new NotFoundException(`Institute with ID '${id}' not found`);
     }
 
@@ -262,7 +262,7 @@ export class InstituteService {
       },
     });
 
-    if (!institute) {
+    if (!institute || institute.deletedAt) {
       throw new NotFoundException(`Institute with ID '${id}' not found`);
     }
 
@@ -293,6 +293,45 @@ export class InstituteService {
     return {
       success: true,
       message: 'Institute deleted successfully',
+    };
+  }
+
+  async restore(
+    id: string,
+    actorId?: string,
+    ipAddress?: string,
+    userAgent?: string,
+  ) {
+    const institute = await this.prisma.institute.findUnique({ where: { id } });
+    if (!institute) {
+      throw new NotFoundException(`Institute with ID '${id}' not found`);
+    }
+    if (!institute.deletedAt) {
+      throw new ConflictException('Institute is not deleted');
+    }
+
+    const restored = await this.prisma.institute.update({
+      where: { id },
+      data: {
+        deletedAt: null,
+        isActive: true,
+      },
+    });
+
+    await this.auditService.logEvent({
+      actorId,
+      action: 'INSTITUTE_RESTORED',
+      entityType: 'Institute',
+      entityId: id,
+      ipAddress,
+      userAgent,
+      metadata: { name: restored.name, code: restored.code },
+    });
+
+    return {
+      success: true,
+      message: 'Institute restored successfully',
+      data: restored,
     };
   }
 }
