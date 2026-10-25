@@ -7,6 +7,7 @@ import {
   IsString,
   IsUUID,
   Matches,
+  Max,
   MaxLength,
   Min,
   MinLength,
@@ -16,6 +17,11 @@ export enum GenderDto {
   MALE = 'MALE',
   FEMALE = 'FEMALE',
   OTHER = 'OTHER',
+}
+
+export enum ShiftDto {
+  FIRST_SHIFT = 'FIRST_SHIFT',
+  SECOND_SHIFT = 'SECOND_SHIFT',
 }
 
 export class StudentRegisterDto {
@@ -48,35 +54,34 @@ export class StudentRegisterDto {
   @IsNotEmpty()
   instituteId: string;
 
+  @IsUUID('4', { message: 'departmentId must be a valid UUID' })
+  @IsNotEmpty()
+  departmentId: string;
+
   @IsString()
-  @IsOptional()
+  @IsNotEmpty({ message: 'rollNo is required' })
   @MaxLength(50)
-  studentId?: string;
+  rollNo: string;
 
   @IsString()
   @IsOptional()
   @MaxLength(50)
-  rollNo?: string;
+  registrationNo?: string;
 
-  @IsString()
-  @IsOptional()
-  @MaxLength(100)
-  department?: string;
+  @IsInt()
+  @Min(1)
+  @Max(8)
+  @IsNotEmpty()
+  semester: number;
+
+  @IsEnum(ShiftDto, { message: 'shift must be FIRST_SHIFT or SECOND_SHIFT' })
+  @IsNotEmpty()
+  shift: ShiftDto;
 
   @IsString()
   @IsOptional()
   @MaxLength(30)
-  batch?: string;
-
-  @IsInt()
-  @Min(1)
-  @IsOptional()
-  semester?: number;
-
-  @IsString()
-  @IsOptional()
-  @MaxLength(20)
-  shift?: string;
+  session?: string;
 
   @IsEnum(GenderDto)
   @IsOptional()
