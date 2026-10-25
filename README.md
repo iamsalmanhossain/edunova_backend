@@ -125,3 +125,9 @@ pnpm run lint
 - **Global Master Catalog:** `Department` and `Subject` models are defined once globally by `SUPER_ADMIN`.
 - **Institute Assignment:** Assigned to institutes via the `InstituteDepartment` junction table without duplicate records.
 - **Hierarchical Scoping:** Subjects are tied to Departments; Institutes offer Departments; Students and Teachers enroll in Institute-offered Departments.
+
+
+### Soft Delete & Restore Lifecycle
+- **Data Protection:** Business entities (`Institute`, `Department`, `Subject`) utilize non-destructive soft deletes with nullable `deletedAt` timestamps.
+- **Enrollment Safety Guard:** Institutes and Departments cannot be deleted if active students or teachers are currently enrolled.
+- **Restoration Endpoint:** Archived records can be restored via administrative `POST /api/v1/<entities>/:id/restore` routes.
