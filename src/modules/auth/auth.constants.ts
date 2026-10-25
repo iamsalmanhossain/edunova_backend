@@ -14,15 +14,19 @@ export interface AuthenticatedUserContext {
   instituteId?: string;
   studentProfile?: {
     id: string;
-    studentId?: string | null;
-    department?: string | null;
+    departmentId?: string | null;
+    departmentName?: string | null;
+    rollNo?: string | null;
+    registrationNo?: string | null;
     semester?: number | null;
-    shift?: string | null;
+    shift?: 'FIRST_SHIFT' | 'SECOND_SHIFT' | null;
     instituteId: string;
   } | null;
   teacherProfile?: {
     id: string;
-    department?: string | null;
+    departmentId?: string | null;
+    departmentName?: string | null;
+    shift?: 'FIRST_SHIFT' | 'SECOND_SHIFT' | null;
     designation?: string | null;
     approvalStatus: 'PENDING' | 'APPROVED' | 'REJECTED';
     instituteId: string;
