@@ -1,18 +1,9 @@
 {
   "info": {
+    "_postman_id": "edunova-backend-collection-v3",
     "name": "Edunova Backend API (Master Catalog + CRUD + Soft Delete)",
-    "description": "Edunova IMS Production API Collection v2.0 - Master Catalog & Soft Delete",
+    "description": "Complete Postman Collection for Edunova IMS Backend.\nIncludes Master Catalog CRUD for Institute, Department, Subject, Soft Delete & Restore, Teacher Isolation scoping, and full auth lifecycle.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
-  },
-  "auth": {
-    "type": "bearer",
-    "bearer": [
-      {
-        "key": "token",
-        "value": "{{accessToken}}",
-        "type": "string"
-      }
-    ]
   },
   "variable": [
     {
@@ -1002,6 +993,139 @@
               "path": [
                 "auth",
                 "login"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "06. Strict Teacher Scoping & Directories",
+      "item": [
+        {
+          "name": "01. Teacher Views Students (Strictly Auto-Scoped to Institute + CST + FIRST_SHIFT)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{teacherToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users/students?semester=4",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "students"
+              ],
+              "query": [
+                {
+                  "key": "semester",
+                  "value": "4"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "02. Admin Views All Students Across Institutes",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users/students?page=1&limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "students"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "03. Teachers Directory",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users/teachers?page=1&limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "teachers"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "04. Admin Audit Logs",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/audit-logs?page=1&limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "audit-logs"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
               ]
             }
           }
