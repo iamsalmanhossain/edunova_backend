@@ -90,4 +90,64 @@ export class SubjectService {
     };
   }
 
+  async findOne(id: string) {
+    const subject = await this.prisma.subject.findUnique({
+      where: { id },
+      include: {
+        department: {
+          select: { id: true, name: true, code: true },
+        },
+      },
+    });
+
+    if (!subject || subject.deletedAt) {
+      throw new NotFoundException('Subject not found');
+    }
+
+    return subject;
+  }
+
+  async update(id: string, dto: UpdateSubjectDto) {
+    const existing = await this.findOne(id);
+
+    if (dto.code && dto.code.trim().toUpperCase() !== existing.code) {
+      const code = dto.code.trim().toUpperCase();
+      const duplicate = await this.prisma.subject.findUnique({
+        where: {
+          departmentId_code: {
+            departmentId: existing.departmentId,
+            code,
+          },
+        },
+      });
+      if (duplicate && duplicate.id !== id) {
+        throw new ConflictException(`Subject with code ${code} already exists in this department`);
+      }
+    }
+
+    return this.prisma.subject.update({
+      where: { id },
+      data: {
+        ...(dto.name && { name: dto.name.trim() }),
+        ...(dto.code && { code: dto.code.trim().toUpperCase() }),
+        ...(dto.semester && { semester: dto.semester }),
+        ...(dto.credit !== undefined && { credit: dto.credit ?? null }),
+      },
+      include: {
+        department: {
+          select: { id: true, name: true, code: true },
+        },
+      },
+    });
+  }
+
+  async remove(id: string) {
+    await this.findOne(id);
+
+    return this.prisma.subject.update({
+      where: { id },
+      data: { deletedAt: new Date() },
+    });
+  }
+
 }
