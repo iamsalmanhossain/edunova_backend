@@ -277,13 +277,13 @@ export class AdminService {
 
     return {
       success: true,
-      data: items,
       meta: {
         page,
         limit,
         total,
         totalPages: Math.ceil(total / limit),
       },
+      data: items,
     };
   }
 
