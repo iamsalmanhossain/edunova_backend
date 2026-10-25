@@ -150,4 +150,19 @@ export class SubjectService {
     });
   }
 
+  async restore(id: string) {
+    const subject = await this.prisma.subject.findUnique({ where: { id } });
+    if (!subject) throw new NotFoundException('Subject not found');
+    if (!subject.deletedAt) throw new ConflictException('Subject is not deleted');
+
+    return this.prisma.subject.update({
+      where: { id },
+      data: { deletedAt: null },
+      include: {
+        department: {
+          select: { id: true, name: true, code: true },
+        },
+      },
+    });
+  }
 }
