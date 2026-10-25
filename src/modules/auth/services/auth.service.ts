@@ -162,7 +162,21 @@ export class AuthService {
       throw new BadRequestException('Selected institute does not exist or is inactive');
     }
 
-    // 2. Check for duplicate account
+    // 2. Verify department exists and is offered by this institute
+    const instituteDept = await this.prisma.instituteDepartment.findUnique({
+      where: {
+        instituteId_departmentId: {
+          instituteId: dto.instituteId,
+          departmentId: dto.departmentId,
+        },
+      },
+      include: { department: true },
+    });
+    if (!instituteDept || !instituteDept.isActive || instituteDept.department.deletedAt) {
+      throw new BadRequestException('Selected department is not offered by this institute');
+    }
+
+    // 3. Check for duplicate account
     const existingUser = await this.prisma.user.findFirst({
       where: {
         OR: [
@@ -175,10 +189,10 @@ export class AuthService {
       throw new ConflictException('An account with this email or phone number already exists');
     }
 
-    // 3. Hash password
+    // 4. Hash password
     const passwordHash = await this.passwordHasher.hashPassword(dto.password);
 
-    // 4. Create user & profile with PENDING approval status
+    // 5. Create user & profile with PENDING approval status
     const user = await this.prisma.$transaction(async (tx) => {
       const newUser = await tx.user.create({
         data: {
@@ -196,9 +210,10 @@ export class AuthService {
         data: {
           userId: newUser.id,
           instituteId: dto.instituteId,
-          department: dto.department || null,
-          designation: dto.designation || null,
-          qualification: dto.qualification || null,
+          departmentId: dto.departmentId,
+          shift: dto.shift as any,
+          designation: dto.designation?.trim() || null,
+          qualification: dto.qualification?.trim() || null,
           gender: dto.gender || null,
           approvalStatus: 'PENDING',
         },
@@ -647,5 +662,76 @@ export class AuthService {
     });
 
     return { success: true, message: 'Session revoked successfully' };
+  }
+
+  /**
+   * Get complete authenticated user profile with full student or teacher Prisma model data
+   */
+  async getMe(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: {
+        studentProfile: {
+          include: {
+            institute: {
+              select: {
+                id: true,
+                name: true,
+                code: true,
+                division: true,
+                district: true,
+                address: true,
+                website: true,
+              },
+            },
+            department: {
+              select: {
+                id: true,
+                name: true,
+                code: true,
+                description: true,
+              },
+            },
+          },
+        },
+        teacherProfile: {
+          include: {
+            institute: {
+              select: {
+                id: true,
+                name: true,
+                code: true,
+                division: true,
+                district: true,
+                address: true,
+                website: true,
+              },
+            },
+            department: {
+              select: {
+                id: true,
+                name: true,
+                code: true,
+                description: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!user || user.deletedAt) {
+      throw new NotFoundException('User not found');
+    }
+
+    const { password: _p, studentProfile, teacherProfile, ...baseUser } = user;
+
+    return {
+      user: {
+        ...baseUser,
+        ...(user.role === 'STUDENT' && studentProfile ? { studentProfile } : {}),
+        ...(user.role === 'TEACHER' && teacherProfile ? { teacherProfile } : {}),
+      },
+    };
   }
 }
