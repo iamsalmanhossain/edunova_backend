@@ -66,3 +66,14 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 .windsurf/
 .cursor/
 skills-lock.json
+
+# Local Bangla Documentation
+PROJECT_AUTH_DOCUMENTATION_BN.md
+
+# OS & Environment
+Thumbs.db
+.DS_Store
+*.swp
+*.swo
+*~
+
