@@ -1,0 +1,926 @@
+{
+  "info": {
+    "name": "Edunova IMS - Production Auth & Authz API",
+    "description": "Complete production testing collection for Edunova Institute Management System with clean, readable JSON request bodies.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000/api/v1",
+      "type": "string"
+    },
+    {
+      "key": "accessToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "refreshToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "teacherProfileId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "targetUserId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01. Admin Bootstrap (One-Time Setup)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/admin/bootstrap",
+          "host": ["{{baseUrl}}"],
+          "path": ["admin", "bootstrap"]
+        },
+        "description": "Bootstraps initial SUPER_ADMIN using credentials configured in .env (ADMIN_BOOTSTRAP_ENABLED=true)."
+      }
+    },
+    {
+      "name": "02. Register Student",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": {
+            "name": "Salman Hossain",
+            "email": "salman.student@edunova.ac.bd",
+            "password": "SecurePass123!@#",
+            "phone": "01711001122",
+            "instituteId": "cd5640eb-113b-4f01-855d-8a964b454d42",
+            "studentId": "KPI-CST-2026-001",
+            "rollNo": "612045",
+            "department": "Computer Science & Technology",
+            "batch": "2022-23",
+            "semester": 6,
+            "shift": "1st",
+            "gender": "MALE"
+          },
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/register/student",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "register", "student"]
+        },
+        "description": "Registers a new student account. A 6-digit OTP will be dispatched to the email."
+      }
+    },
+    {
+      "name": "03. Register Teacher",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": {
+            "name": "Dr. Mahmudul Hasan",
+            "email": "mahmudul.teacher@edunova.ac.bd",
+            "password": "TeacherPass123!@#",
+            "phone": "01811002233",
+            "instituteId": "cd5640eb-113b-4f01-855d-8a964b454d42",
+            "department": "Computer Science & Technology",
+            "designation": "Chief Instructor",
+            "qualification": "Ph.D. in Computer Engineering",
+            "gender": "MALE"
+          },
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/register/teacher",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "register", "teacher"]
+        },
+        "description": "Registers a teacher profile with PENDING approval status."
+      }
+    },
+    {
+      "name": "04. Verify Email OTP (Student)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": {
+            "email": "salman.student@edunova.ac.bd",
+            "otp": "123456"
+          },
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/verify-email",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "verify-email"]
+        },
+        "description": "Replace '123456' with the 6-digit OTP printed in your server console log."
+      }
+    },
+    {
+      "name": "05. Verify Email OTP (Teacher)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": {
+            "email": "mahmudul.teacher@edunova.ac.bd",
+            "otp": "123456"
+          },
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/verify-email",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "verify-email"]
+        },
+        "description": "Verifies teacher's email address."
+      }
+    },
+    {
+      "name": "06. Resend Email OTP",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": {
+            "email": "salman.student@edunova.ac.bd"
+          },
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/resend-email-otp",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "resend-email-otp"]
+        },
+        "description": "Requests a new OTP."
+      }
+    },
+    {
+      "name": "07. Login (Student)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  var jsonData = pm.response.json();",
+              "  var data = jsonData.data || jsonData;",
+              "  var accessToken = data.accessToken || jsonData.accessToken;",
+              "  var refreshToken = data.refreshToken || jsonData.refreshToken;",
+              "  var user = data.user || jsonData.user;",
+              "  if (accessToken) {",
+              "    pm.collectionVariables.set('accessToken', accessToken);",
+              "    pm.environment.set('accessToken', accessToken);",
+              "    pm.globals.set('accessToken', accessToken);",
+              "  }",
+              "  if (refreshToken) {",
+              "    pm.collectionVariables.set('refreshToken', refreshToken);",
+              "    pm.environment.set('refreshToken', refreshToken);",
+              "    pm.globals.set('refreshToken', refreshToken);",
+              "  }",
+              "  if (user && user.id) {",
+              "    pm.collectionVariables.set('targetUserId', user.id);",
+              "    pm.environment.set('targetUserId', user.id);",
+              "  }",
+              "  console.log('✅ Student tokens automatically set to {{accessToken}} and {{refreshToken}}');",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": {
+            "email": "salman.student@edunova.ac.bd",
+            "password": "SecurePass123!@#"
+          },
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/login",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "login"]
+        },
+        "description": "Logs in the student and automatically sets accessToken and refreshToken."
+      }
+    },
+    {
+      "name": "08. Login (Teacher)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  var jsonData = pm.response.json();",
+              "  var data = jsonData.data || jsonData;",
+              "  var accessToken = data.accessToken || jsonData.accessToken;",
+              "  var refreshToken = data.refreshToken || jsonData.refreshToken;",
+              "  var user = data.user || jsonData.user;",
+              "  if (accessToken) {",
+              "    pm.collectionVariables.set('accessToken', accessToken);",
+              "    pm.environment.set('accessToken', accessToken);",
+              "    pm.globals.set('accessToken', accessToken);",
+              "  }",
+              "  if (refreshToken) {",
+              "    pm.collectionVariables.set('refreshToken', refreshToken);",
+              "    pm.environment.set('refreshToken', refreshToken);",
+              "    pm.globals.set('refreshToken', refreshToken);",
+              "  }",
+              "  if (user && user.id) {",
+              "    pm.collectionVariables.set('targetUserId', user.id);",
+              "    pm.environment.set('targetUserId', user.id);",
+              "  }",
+              "  console.log('✅ Teacher tokens automatically set to {{accessToken}} and {{refreshToken}}');",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": {
+            "email": "mahmudul.teacher@edunova.ac.bd",
+            "password": "TeacherPass123!@#"
+          },
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/login",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "login"]
+        },
+        "description": "Logs in the approved teacher and automatically sets accessToken and refreshToken."
+      }
+    },
+    {
+      "name": "09. Login (Admin)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  var jsonData = pm.response.json();",
+              "  var data = jsonData.data || jsonData;",
+              "  var accessToken = data.accessToken || jsonData.accessToken;",
+              "  var refreshToken = data.refreshToken || jsonData.refreshToken;",
+              "  var user = data.user || jsonData.user;",
+              "  if (accessToken) {",
+              "    pm.collectionVariables.set('accessToken', accessToken);",
+              "    pm.environment.set('accessToken', accessToken);",
+              "    pm.globals.set('accessToken', accessToken);",
+              "  }",
+              "  if (refreshToken) {",
+              "    pm.collectionVariables.set('refreshToken', refreshToken);",
+              "    pm.environment.set('refreshToken', refreshToken);",
+              "    pm.globals.set('refreshToken', refreshToken);",
+              "  }",
+              "  if (user && user.id) {",
+              "    pm.collectionVariables.set('targetUserId', user.id);",
+              "    pm.environment.set('targetUserId', user.id);",
+              "  }",
+              "  console.log('✅ Admin tokens automatically set to {{accessToken}} and {{refreshToken}}');",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": {
+            "email": "admin@edunova.com",
+            "password": "Admin1234@SecurePass"
+          },
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/administator/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "administator",
+            "login"
+          ]
+        },
+        "description": "Logs in the Super Admin and automatically sets accessToken and refreshToken."
+      }
+    },
+    {
+      "name": "09. Get Profile / Me (Authenticated)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/auth/me",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "me"]
+        },
+        "description": "Returns current authenticated caller's profile context."
+      }
+    },
+    {
+      "name": "10. Refresh Token Rotation",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  var jsonData = pm.response.json();",
+              "  var data = jsonData.data || jsonData;",
+              "  var accessToken = data.accessToken || jsonData.accessToken;",
+              "  var refreshToken = data.refreshToken || jsonData.refreshToken;",
+              "  if (accessToken) {",
+              "    pm.collectionVariables.set('accessToken', accessToken);",
+              "    pm.environment.set('accessToken', accessToken);",
+              "    pm.globals.set('accessToken', accessToken);",
+              "  }",
+              "  if (refreshToken) {",
+              "    pm.collectionVariables.set('refreshToken', refreshToken);",
+              "    pm.environment.set('refreshToken', refreshToken);",
+              "    pm.globals.set('refreshToken', refreshToken);",
+              "  }",
+              "  console.log('✅ Rotated tokens automatically updated!');",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": {
+            "refreshToken": "{{refreshToken}}"
+          },
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/refresh",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "refresh"]
+        },
+        "description": "Rotates refresh token and issues a new access token."
+      }
+    },
+    {
+      "name": "11. Active Sessions List",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/auth/sessions",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "sessions"]
+        },
+        "description": "Lists all active device sessions for current user."
+      }
+    },
+    {
+      "name": "12. Logout Current Session",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": {
+            "refreshToken": "{{refreshToken}}"
+          },
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/logout",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "logout"]
+        },
+        "description": "Invalidates current refresh token."
+      }
+    },
+    {
+      "name": "13. Logout All Sessions",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/auth/logout-all",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "logout-all"]
+        },
+        "description": "Revokes all refresh tokens and active sessions."
+      }
+    },
+    {
+      "name": "14. Forgot Password Request",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": {
+            "email": "salman.student@edunova.ac.bd"
+          },
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/forgot-password",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "forgot-password"]
+        },
+        "description": "Sends a 6-digit password reset OTP."
+      }
+    },
+    {
+      "name": "15. Reset Password with OTP",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": {
+            "email": "salman.student@edunova.ac.bd",
+            "otp": "123456",
+            "newPassword": "MyNewBrandPassword2026!@#"
+          },
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/auth/reset-password",
+          "host": ["{{baseUrl}}"],
+          "path": ["auth", "reset-password"]
+        },
+        "description": "Verifies reset OTP and updates password."
+      }
+    },
+    {
+      "name": "16. Admin: Get Pending Teachers",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "var jsonData = pm.response.json();",
+              "if (jsonData.teachers && jsonData.teachers.length > 0) {",
+              "  pm.collectionVariables.set('teacherProfileId', jsonData.teachers[0].id);",
+              "  pm.collectionVariables.set('targetUserId', jsonData.teachers[0].user.id);",
+              "  console.log('Saved teacherProfileId:', jsonData.teachers[0].id);",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/admin/teachers/pending",
+          "host": ["{{baseUrl}}"],
+          "path": ["admin", "teachers", "pending"]
+        },
+        "description": "Must be run using Admin accessToken."
+      }
+    },
+    {
+      "name": "17. Admin: Approve Teacher",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/admin/teachers/{{teacherProfileId}}/approve",
+          "host": ["{{baseUrl}}"],
+          "path": ["admin", "teachers", "{{teacherProfileId}}", "approve"]
+        },
+        "description": "Approves the pending teacher."
+      }
+    },
+    {
+      "name": "18. Admin: Reject Teacher",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": {
+            "rejectionReason": "Educational credentials do not match institute requirements"
+          },
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/teachers/{{teacherProfileId}}/reject",
+          "host": ["{{baseUrl}}"],
+          "path": ["admin", "teachers", "{{teacherProfileId}}", "reject"]
+        },
+        "description": "Rejects the pending teacher with a documented reason."
+      }
+    },
+    {
+      "name": "19. Admin: Suspend User Account",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": {
+            "status": "SUSPENDED"
+          },
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/users/{{targetUserId}}/status",
+          "host": ["{{baseUrl}}"],
+          "path": ["admin", "users", "{{targetUserId}}", "status"]
+        },
+        "description": "Updates account status to SUSPENDED, PENDING, ACTIVE, or DEACTIVATED."
+      }
+    },
+    {
+      "name": "20. Institutes: List / Search (Public)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/institutes?page=1&limit=20",
+          "host": ["{{baseUrl}}"],
+          "path": ["institutes"],
+          "query": [
+            { "key": "page", "value": "1" },
+            { "key": "limit", "value": "20" },
+            { "key": "search", "value": "", "disabled": true },
+            { "key": "division", "value": "Dhaka", "disabled": true },
+            { "key": "district", "value": "Kishoreganj", "disabled": true }
+          ]
+        },
+        "description": "Public directory of institutes for registration dropdown, search, and filtering."
+      }
+    },
+    {
+      "name": "21. Institutes: Get by ID (Public)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/institutes/cd5640eb-113b-4f01-855d-8a964b454d42",
+          "host": ["{{baseUrl}}"],
+          "path": ["institutes", "cd5640eb-113b-4f01-855d-8a964b454d42"]
+        },
+        "description": "Returns institute details with enrolled student and teacher counts."
+      }
+    },
+    {
+      "name": "22. Institutes: Create New (Admin)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": {
+            "name": "Dhaka Polytechnic Institute",
+            "code": "DPI",
+            "division": "Dhaka",
+            "district": "Dhaka",
+            "address": "Tejgaon, Dhaka-1208, Bangladesh",
+            "website": "https://dpi.gov.bd",
+            "isActive": true
+          },
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/institutes",
+          "host": ["{{baseUrl}}"],
+          "path": ["institutes"]
+        },
+        "description": "Admin creates a new institute in the system."
+      }
+    },
+    {
+      "name": "23. Institutes: Update (Admin)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": {
+            "website": "https://kishoreganj.polytech.gov.bd",
+            "isActive": true
+          },
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/institutes/cd5640eb-113b-4f01-855d-8a964b454d42",
+          "host": ["{{baseUrl}}"],
+          "path": ["institutes", "cd5640eb-113b-4f01-855d-8a964b454d42"]
+        },
+        "description": "Admin updates institute details or toggles active status."
+      }
+    },
+    {
+      "name": "24. Users: Update My Profile (Student / Teacher)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": {
+            "name": "Salman Hossain Updated",
+            "studentProfile": {
+              "rollNo": "612345",
+              "department": "Computer Science & Technology",
+              "batch": "2024",
+              "semester": 4,
+              "shift": "1st",
+              "gender": "MALE",
+              "bloodGroup": "B+",
+              "guardianName": "Mr. Hossain",
+              "guardianPhone": "01700998877",
+              "address": "Dhaka, Bangladesh"
+            }
+          },
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/users/me/profile",
+          "host": ["{{baseUrl}}"],
+          "path": ["users", "me", "profile"]
+        },
+        "description": "Allows logged-in student or teacher to update their profile details."
+      }
+    },
+    {
+      "name": "25. Users: List Students (Teacher / Admin)",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/users/students?page=1&limit=20",
+          "host": ["{{baseUrl}}"],
+          "path": ["users", "students"],
+          "query": [
+            { "key": "page", "value": "1" },
+            { "key": "limit", "value": "20" },
+            { "key": "search", "value": "", "disabled": true },
+            { "key": "department", "value": "Computer Science & Technology", "disabled": true }
+          ]
+        },
+        "description": "Allows teachers and admins to view students enrolled in their institute."
+      }
+    },
+    {
+      "name": "26. Users: List Teachers Directory",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/users/teachers?page=1&limit=20",
+          "host": ["{{baseUrl}}"],
+          "path": ["users", "teachers"],
+          "query": [
+            { "key": "page", "value": "1" },
+            { "key": "limit", "value": "20" },
+            { "key": "department", "value": "Computer Science & Technology", "disabled": true }
+          ]
+        },
+        "description": "Directory of approved teachers in the institute."
+      }
+    },
+    {
+      "name": "27. Admin: View Audit Logs",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/admin/audit-logs?page=1&limit=20",
+          "host": ["{{baseUrl}}"],
+          "path": ["admin", "audit-logs"],
+          "query": [
+            { "key": "page", "value": "1" },
+            { "key": "limit", "value": "20" },
+            { "key": "action", "value": "", "disabled": true },
+            { "key": "actorId", "value": "", "disabled": true }
+          ]
+        },
+        "description": "Administrator security audit logs with timestamps and IP records."
+      }
+    }
+  ]
+}
