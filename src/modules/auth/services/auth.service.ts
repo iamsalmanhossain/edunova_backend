@@ -50,7 +50,21 @@ export class AuthService {
       throw new BadRequestException('Selected institute does not exist or is inactive');
     }
 
-    // 2. Check for existing account by email or phone
+    // 2. Verify department exists and is offered by this institute
+    const instituteDept = await this.prisma.instituteDepartment.findUnique({
+      where: {
+        instituteId_departmentId: {
+          instituteId: dto.instituteId,
+          departmentId: dto.departmentId,
+        },
+      },
+      include: { department: true },
+    });
+    if (!instituteDept || !instituteDept.isActive || instituteDept.department.deletedAt) {
+      throw new BadRequestException('Selected department is not offered by this institute');
+    }
+
+    // 3. Check for existing account by email or phone
     const existingUser = await this.prisma.user.findFirst({
       where: {
         OR: [
@@ -63,25 +77,26 @@ export class AuthService {
       throw new ConflictException('An account with this email or phone number already exists');
     }
 
-    // 3. If studentId provided, check uniqueness within institute
-    if (dto.studentId) {
-      const existingStudent = await this.prisma.studentProfile.findUnique({
-        where: {
-          instituteId_studentId: {
-            instituteId: dto.instituteId,
-            studentId: dto.studentId,
-          },
-        },
-      });
-      if (existingStudent) {
-        throw new ConflictException('A student with this Student ID already exists in this institute');
-      }
+    // 4. Verify uniqueness of rollNo within [instituteId, departmentId, shift]
+    const existingStudent = await this.prisma.studentProfile.findFirst({
+      where: {
+        instituteId: dto.instituteId,
+        departmentId: dto.departmentId,
+        shift: dto.shift as any,
+        rollNo: dto.rollNo.trim(),
+        deletedAt: null,
+      },
+    });
+    if (existingStudent) {
+      throw new ConflictException(
+        `Student with roll ${dto.rollNo} already exists in this department and shift`,
+      );
     }
 
-    // 4. Hash password with Argon2id
+    // 5. Hash password with Argon2id
     const passwordHash = await this.passwordHasher.hashPassword(dto.password);
 
-    // 5. Create user & profile in a single atomic transaction
+    // 6. Create user & profile in a single atomic transaction
     const user = await this.prisma.$transaction(async (tx) => {
       const newUser = await tx.user.create({
         data: {
@@ -99,12 +114,12 @@ export class AuthService {
         data: {
           userId: newUser.id,
           instituteId: dto.instituteId,
-          studentId: dto.studentId || null,
-          rollNo: dto.rollNo || null,
-          department: dto.department || null,
-          batch: dto.batch || null,
-          semester: dto.semester || null,
-          shift: dto.shift || null,
+          departmentId: dto.departmentId,
+          rollNo: dto.rollNo.trim(),
+          registrationNo: dto.registrationNo?.trim() || null,
+          semester: dto.semester,
+          shift: dto.shift as any,
+          session: dto.session?.trim() || null,
           gender: dto.gender || null,
         },
       });
@@ -112,10 +127,10 @@ export class AuthService {
       return newUser;
     });
 
-    // 6. Send verification OTP
+    // 7. Send verification OTP
     await this.otpService.sendOtp(email, 'email_verification');
 
-    // 7. Audit log
+    // 8. Audit log
     await this.auditService.logEvent({
       actorId: user.id,
       action: 'STUDENT_REGISTERED',
@@ -123,7 +138,7 @@ export class AuthService {
       entityId: user.id,
       ipAddress,
       userAgent,
-      metadata: { role: 'STUDENT', instituteId: dto.instituteId },
+      metadata: { role: 'STUDENT', instituteId: dto.instituteId, departmentId: dto.departmentId },
     });
 
     return {
