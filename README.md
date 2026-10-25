@@ -119,3 +119,9 @@ pnpm run test
 # Run linter
 pnpm run lint
 ```
+
+
+### Master Catalog & Curriculum Architecture
+- **Global Master Catalog:** `Department` and `Subject` models are defined once globally by `SUPER_ADMIN`.
+- **Institute Assignment:** Assigned to institutes via the `InstituteDepartment` junction table without duplicate records.
+- **Hierarchical Scoping:** Subjects are tied to Departments; Institutes offer Departments; Students and Teachers enroll in Institute-offered Departments.
