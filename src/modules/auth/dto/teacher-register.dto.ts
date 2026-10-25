@@ -9,7 +9,7 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
-import { GenderDto } from './student-register.dto.js';
+import { GenderDto, ShiftDto } from './student-register.dto.js';
 
 export class TeacherRegisterDto {
   @IsString()
@@ -41,10 +41,13 @@ export class TeacherRegisterDto {
   @IsNotEmpty()
   instituteId: string;
 
-  @IsString()
-  @IsOptional()
-  @MaxLength(100)
-  department?: string;
+  @IsUUID('4', { message: 'departmentId must be a valid UUID' })
+  @IsNotEmpty()
+  departmentId: string;
+
+  @IsEnum(ShiftDto, { message: 'shift must be FIRST_SHIFT or SECOND_SHIFT' })
+  @IsNotEmpty()
+  shift: ShiftDto;
 
   @IsString()
   @IsOptional()
