@@ -162,4 +162,56 @@ export class DepartmentService {
     return dept;
   }
 
+  async update(id: string, dto: UpdateDepartmentDto) {
+    const existing = await this.findOne(id);
+
+    if (dto.code && dto.code.trim().toUpperCase() !== existing.code) {
+      const code = dto.code.trim().toUpperCase();
+      const duplicate = await this.prisma.department.findUnique({
+        where: { code },
+      });
+      if (duplicate && duplicate.id !== id) {
+        throw new ConflictException(`Department with code ${code} already exists`);
+      }
+    }
+
+    return this.prisma.department.update({
+      where: { id },
+      data: {
+        ...(dto.name && { name: dto.name.trim() }),
+        ...(dto.code && { code: dto.code.trim().toUpperCase() }),
+        ...(dto.description !== undefined && { description: dto.description?.trim() || null }),
+      },
+    });
+  }
+
+  async remove(id: string) {
+    const dept = await this.prisma.department.findUnique({
+      where: { id },
+      include: {
+        _count: {
+          select: {
+            studentProfiles: true,
+            teacherProfiles: true,
+          },
+        },
+      },
+    });
+
+    if (!dept || dept.deletedAt) {
+      throw new NotFoundException('Department not found');
+    }
+
+    if (dept._count.studentProfiles > 0 || dept._count.teacherProfiles > 0) {
+      throw new ConflictException(
+        `Cannot delete department: ${dept._count.studentProfiles} student(s) and ${dept._count.teacherProfiles} teacher(s) are registered under this department.`,
+      );
+    }
+
+    return this.prisma.department.update({
+      where: { id },
+      data: { deletedAt: new Date() },
+    });
+  }
+
 }
