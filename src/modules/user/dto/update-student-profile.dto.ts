@@ -4,10 +4,12 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  IsUUID,
   Max,
   MaxLength,
   Min,
 } from 'class-validator';
+import { ShiftDto } from '../../auth/dto/student-register.dto.js';
 
 export enum GenderDto {
   MALE = 'MALE',
@@ -23,24 +25,27 @@ export class UpdateStudentProfileDto {
 
   @IsString()
   @IsOptional()
-  @MaxLength(100)
-  department?: string;
+  @MaxLength(50)
+  registrationNo?: string;
+
+  @IsUUID('4')
+  @IsOptional()
+  departmentId?: string;
 
   @IsString()
   @IsOptional()
   @MaxLength(30)
-  batch?: string;
+  session?: string;
 
   @IsInt()
   @Min(1)
-  @Max(12)
+  @Max(8)
   @IsOptional()
   semester?: number;
 
-  @IsString()
+  @IsEnum(ShiftDto)
   @IsOptional()
-  @MaxLength(20)
-  shift?: string;
+  shift?: ShiftDto;
 
   @IsEnum(GenderDto)
   @IsOptional()
