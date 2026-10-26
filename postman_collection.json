@@ -901,7 +901,7 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/admin/teachers/{{teacherProfileId}}/approve",
+              "raw": "{{baseUrl}}/dashboard/admin/teachers/{{teacherProfileId}}/approve",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -1109,7 +1109,7 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/admin/audit-logs?page=1&limit=20",
+              "raw": "{{baseUrl}}/dashboard/admin/audit-logs?page=1&limit=20",
               "host": [
                 "{{baseUrl}}"
               ],

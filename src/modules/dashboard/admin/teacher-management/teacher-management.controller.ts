@@ -6,11 +6,10 @@ import {
   HttpStatus,
   Param,
   Patch,
-  Post,
   Query,
   Req,
 } from '@nestjs/common';
-import { CurrentUser, Public } from '@nestjs/authentication';
+import { CurrentUser } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
 import type { Request } from 'express';
 import { TeacherManagementService } from './teacher-management.service.js';
@@ -19,7 +18,7 @@ import { UserStatusDto } from './dto/user-status.dto.js';
 import { AdminPolicy } from '../../../authorization/policies/admin.policy.js';
 import type { AuthenticatedUserContext } from '../../../auth/auth.constants.js';
 
-@Controller('admin')
+@Controller('dashboard/admin')
 export class TeacherManagementController {
   constructor(private readonly teacherManagementService: TeacherManagementService) {}
 
@@ -95,12 +94,5 @@ export class TeacherManagementController {
       action,
       actorId,
     });
-  }
-
-  @Public()
-  @Post('bootstrap')
-  @HttpCode(HttpStatus.OK)
-  async bootstrap() {
-    return this.teacherManagementService.bootstrapAdmin();
   }
 }
