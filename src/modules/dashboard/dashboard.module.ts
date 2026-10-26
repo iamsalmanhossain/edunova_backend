@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module.js';
-import { UserModule } from '../user/user.module.js';
 
 import { StudentDashboardController } from './student/overview/student-dashboard.controller.js';
 import { StudentDashboardService } from './student/overview/student-dashboard.service.js';
@@ -20,7 +19,7 @@ import { StudentManagementService } from './admin/student-management/student-man
 import { AdminBootstrapController } from './admin/bootstrap/bootstrap.controller.js';
 
 @Module({
-  imports: [AuthModule, UserModule],
+  imports: [AuthModule],
   controllers: [
     StudentDashboardController,
     TeacherDashboardController,

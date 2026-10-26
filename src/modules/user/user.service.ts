@@ -37,11 +37,17 @@ export class UserService {
             institute: {
               select: { id: true, name: true, code: true },
             },
+            department: {
+              select: { id: true, name: true, code: true },
+            },
           },
         },
         teacherProfile: {
           include: {
             institute: {
+              select: { id: true, name: true, code: true },
+            },
+            department: {
               select: { id: true, name: true, code: true },
             },
           },

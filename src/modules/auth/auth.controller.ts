@@ -118,12 +118,6 @@ export class AuthController {
   }
 
   @Can.Anyone()
-  @Get('me')
-  async me(@CurrentUser() user: AuthenticatedUserContext) {
-    return this.authService.getMe(user.id);
-  }
-
-  @Can.Anyone()
   @Get('sessions')
   async getSessions(@CurrentUser() user: AuthenticatedUserContext) {
     return this.authService.getSessions(user.id);

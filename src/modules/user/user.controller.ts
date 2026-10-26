@@ -21,7 +21,7 @@ import { UpdateUserProfileDto } from './dto/update-user-profile.dto.js';
 import { QueryUsersDto } from './dto/query-users.dto.js';
 import type { AuthenticatedUserContext } from '../auth/auth.constants.js';
 
-@Controller('users')
+@Controller(['dashboard/users', 'users'])
 export class UserController {
   constructor(
     private readonly userService: UserService,

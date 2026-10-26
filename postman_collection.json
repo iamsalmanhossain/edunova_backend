@@ -123,7 +123,7 @@
           }
         },
         {
-          "name": "03. Get Profile (Me)",
+          "name": "03. Get Profile (Admin)",
           "request": {
             "method": "GET",
             "header": [
@@ -134,13 +134,15 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/auth/me",
+              "raw": "{{baseUrl}}/dashboard/users/me/profile",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "auth",
-                "me"
+                "dashboard",
+                "users",
+                "me",
+                "profile"
               ]
             }
           }
@@ -1580,6 +1582,194 @@
               ]
             },
             "description": "Admin updates any user profile by user ID."
+          }
+        }
+      ]
+    },
+    {
+      "name": "07. User Profiles (Student, Teacher & Admin)",
+      "item": [
+        {
+          "name": "01. Admin: Get Profile",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dashboard/users/me/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dashboard",
+                "users",
+                "me",
+                "profile"
+              ]
+            },
+            "description": "Get logged in Admin / Super Admin profile"
+          }
+        },
+        {
+          "name": "02. Admin: Update Profile",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"System Super Administrator\",\n  \"phone\": \"01700112233\",\n  \"avatarUrl\": \"https://images.unsplash.com/photo-1472099645785-5658abf4ff4e\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/dashboard/users/me/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dashboard",
+                "users",
+                "me",
+                "profile"
+              ]
+            },
+            "description": "Admin profile update (name, phone, avatarUrl)"
+          }
+        },
+        {
+          "name": "03. Student: Get Profile",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dashboard/users/me/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dashboard",
+                "users",
+                "me",
+                "profile"
+              ]
+            },
+            "description": "Get logged in Student profile with institute and department details"
+          }
+        },
+        {
+          "name": "04. Student: Update Profile (Includes Roll & RegNo)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Tanvir Ahmed Shanto\",\n  \"phone\": \"01799887766\",\n  \"avatarUrl\": \"https://images.unsplash.com/photo-1535713875002-d1d0cf377fde\",\n  \"studentProfile\": {\n    \"rollNo\": \"619821\",\n    \"registrationNo\": \"1502123457\",\n    \"semester\": 5,\n    \"shift\": \"FIRST_SHIFT\",\n    \"gender\": \"MALE\",\n    \"session\": \"2022-2023\",\n    \"dateOfBirth\": \"2004-05-15\",\n    \"bloodGroup\": \"B+\",\n    \"guardianName\": \"Rafiqul Islam\",\n    \"guardianPhone\": \"01811223344\",\n    \"address\": \"House 42, Road 7, Sector 3, Uttara, Dhaka\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/dashboard/users/me/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dashboard",
+                "users",
+                "me",
+                "profile"
+              ]
+            },
+            "description": "Student profile update. Note: rollNo & registrationNo can be updated, but MUST be unique (throws 409 Conflict if duplicate). Email remains strictly non-editable."
+          }
+        },
+        {
+          "name": "05. Teacher: Get Profile",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{teacherToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dashboard/users/me/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dashboard",
+                "users",
+                "me",
+                "profile"
+              ]
+            },
+            "description": "Get logged in Teacher profile with institute and department details"
+          }
+        },
+        {
+          "name": "06. Teacher: Update Profile",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{teacherToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Engr. Mahfuzur Rahman, PhD\",\n  \"phone\": \"01711223344\",\n  \"avatarUrl\": \"https://images.unsplash.com/photo-1534528741775-53994a69daeb\",\n  \"teacherProfile\": {\n    \"designation\": \"Assistant Professor & Head\",\n    \"qualification\": \"M.Sc. in Computer Science & Engineering (BUET)\",\n    \"shift\": \"FIRST_SHIFT\",\n    \"gender\": \"MALE\",\n    \"bloodGroup\": \"O+\",\n    \"dateOfBirth\": \"1985-08-20\",\n    \"dateOfJoining\": \"2015-01-10\",\n    \"bio\": \"Experienced educator with over 10 years of teaching in Computer Technology and Distributed Systems.\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/dashboard/users/me/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dashboard",
+                "users",
+                "me",
+                "profile"
+              ]
+            },
+            "description": "Teacher profile update."
           }
         }
       ]
