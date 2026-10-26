@@ -29,10 +29,19 @@ export class UserController {
   ) {}
 
   /**
+   * Get authenticated user's own profile (student or teacher)
+   */
+  @Can.Anyone()
+  @Get(['profile', 'me/profile'])
+  async getMyProfile(@CurrentUser() caller: AuthenticatedUserContext) {
+    return this.userService.findOne(caller.id);
+  }
+
+  /**
    * Update authenticated user's own profile (student or teacher)
    */
   @Can.Anyone()
-  @Patch('me/profile')
+  @Patch(['profile', 'me/profile'])
   async updateMyProfile(
     @CurrentUser() caller: AuthenticatedUserContext,
     @Body() dto: UpdateUserProfileDto,

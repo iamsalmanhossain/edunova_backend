@@ -1264,6 +1264,134 @@
           "response": []
         }
       ]
+    },
+    {
+      "name": "07. User Profiles (Student & Teacher Update)",
+      "item": [
+        {
+          "name": "01. Student: Get My Profile",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "profile"
+              ]
+            },
+            "description": "Get logged in user profile (Student or Teacher) using JWT accessToken"
+          }
+        },
+        {
+          "name": "02. Student: Update Profile",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Tanvir Ahmed Shanto\",\n  \"phone\": \"01799887766\",\n  \"avatarUrl\": \"https://images.unsplash.com/photo-1535713875002-d1d0cf377fde\",\n  \"studentProfile\": {\n    \"semester\": 5,\n    \"shift\": \"FIRST_SHIFT\",\n    \"gender\": \"MALE\",\n    \"session\": \"2022-2023\",\n    \"dateOfBirth\": \"2004-05-15\",\n    \"bloodGroup\": \"B+\",\n    \"guardianName\": \"Rafiqul Islam\",\n    \"guardianPhone\": \"01811223344\",\n    \"address\": \"House 42, Road 7, Sector 3, Uttara, Dhaka\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/users/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "profile"
+              ]
+            },
+            "description": "Student profile update. Note: email, rollNo, registrationNo are strictly NOT allowed to be modified."
+          }
+        },
+        {
+          "name": "03. Student: Attempt Forbidden Update (Email / Roll / RegNo -> 400 Bad Request)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"hacker@gmail.com\",\n  \"studentProfile\": {\n    \"rollNo\": \"999999\",\n    \"registrationNo\": \"8888888888\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/users/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "profile"
+              ]
+            },
+            "description": "Demonstrates rejection (400 Bad Request) when client attempts to modify non-editable email, rollNo, or registrationNo."
+          }
+        },
+        {
+          "name": "04. Teacher: Update Profile",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{teacherToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Engr. Mahfuzur Rahman, PhD\",\n  \"phone\": \"01711223344\",\n  \"avatarUrl\": \"https://images.unsplash.com/photo-1534528741775-53994a69daeb\",\n  \"teacherProfile\": {\n    \"designation\": \"Assistant Professor & Head\",\n    \"qualification\": \"M.Sc. in Computer Science & Engineering (BUET)\",\n    \"shift\": \"FIRST_SHIFT\",\n    \"gender\": \"MALE\",\n    \"bloodGroup\": \"O+\",\n    \"dateOfBirth\": \"1985-08-20\",\n    \"dateOfJoining\": \"2015-01-10\",\n    \"bio\": \"Experienced educator with over 10 years of teaching in Computer Technology and Distributed Systems.\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/users/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "profile"
+              ]
+            },
+            "description": "Teacher profile update. Modifies teacher designation, qualification, bio, etc."
+          }
+        }
+      ]
     }
   ]
 }

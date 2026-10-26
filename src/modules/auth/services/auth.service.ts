@@ -93,7 +93,22 @@ export class AuthService {
       );
     }
 
-    // 5. Hash password with Argon2id
+    // 5. Verify uniqueness of registrationNo if provided
+    if (dto.registrationNo && dto.registrationNo.trim()) {
+      const existingRegistration = await this.prisma.studentProfile.findFirst({
+        where: {
+          registrationNo: dto.registrationNo.trim(),
+          deletedAt: null,
+        },
+      });
+      if (existingRegistration) {
+        throw new ConflictException(
+          `Student with registration number '${dto.registrationNo}' already exists`,
+        );
+      }
+    }
+
+    // 6. Hash password with Argon2id
     const passwordHash = await this.passwordHasher.hashPassword(dto.password);
 
     // 6. Create user & profile in a single atomic transaction

@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -95,8 +96,15 @@ export class UserService {
       }
     }
 
+    if (dto.studentProfile && user.role !== 'STUDENT') {
+      throw new BadRequestException('Only students can update student profile data');
+    }
+    if (dto.teacherProfile && user.role !== 'TEACHER') {
+      throw new BadRequestException('Only teachers can update teacher profile data');
+    }
+
     const updatedUser = await this.prisma.$transaction(async (tx) => {
-      // 1. Update basic user fields
+      // 1. Update basic user fields (email is strictly non-updatable)
       await tx.user.update({
         where: { id: userId },
         data: {
@@ -106,14 +114,12 @@ export class UserService {
         },
       });
 
-      // 2. Update Student Profile if caller is a Student
+      // 2. Update Student Profile if caller is a Student (rollNo & registrationNo are strictly non-updatable)
       if (dto.studentProfile && user.studentProfile) {
         const sp = dto.studentProfile;
         await tx.studentProfile.update({
           where: { userId },
           data: {
-            ...(sp.rollNo !== undefined && { rollNo: sp.rollNo?.trim() || null }),
-            ...(sp.registrationNo !== undefined && { registrationNo: sp.registrationNo?.trim() || null }),
             ...(sp.departmentId !== undefined && { departmentId: sp.departmentId }),
             ...(sp.session !== undefined && { session: sp.session?.trim() || null }),
             ...(sp.semester !== undefined && { semester: sp.semester }),
