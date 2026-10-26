@@ -13,20 +13,20 @@ import {
 import { CurrentUser, Public } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
 import type { Request } from 'express';
-import { AdminService } from './admin.service.js';
+import { AdminManagementService } from './admin-management.service.js';
 import { TeacherDecisionDto } from './dto/teacher-decision.dto.js';
 import { UserStatusDto } from './dto/user-status.dto.js';
-import { AdminPolicy } from '../authorization/policies/admin.policy.js';
-import type { AuthenticatedUserContext } from '../auth/auth.constants.js';
+import { AdminPolicy } from '../../../authorization/policies/admin.policy.js';
+import type { AuthenticatedUserContext } from '../../../auth/auth.constants.js';
 
 @Controller('admin')
-export class AdminController {
-  constructor(private readonly adminService: AdminService) {}
+export class AdminManagementController {
+  constructor(private readonly adminManagementService: AdminManagementService) {}
 
   @Can(AdminPolicy, 'approveTeacher')
   @Get('teachers/pending')
   async getPendingTeachers(@CurrentUser() admin: AuthenticatedUserContext) {
-    return this.adminService.getPendingTeachers(admin);
+    return this.adminManagementService.getPendingTeachers(admin);
   }
 
   @Can(AdminPolicy, 'approveTeacher')
@@ -37,7 +37,7 @@ export class AdminController {
     @Param('teacherId') teacherId: string,
     @Req() req: Request,
   ) {
-    return this.adminService.approveTeacher(
+    return this.adminManagementService.approveTeacher(
       admin,
       teacherId,
       req.ip,
@@ -54,7 +54,7 @@ export class AdminController {
     @Body() dto: TeacherDecisionDto,
     @Req() req: Request,
   ) {
-    return this.adminService.rejectTeacher(
+    return this.adminManagementService.rejectTeacher(
       admin,
       teacherId,
       dto.rejectionReason,
@@ -72,7 +72,7 @@ export class AdminController {
     @Body() dto: UserStatusDto,
     @Req() req: Request,
   ) {
-    return this.adminService.updateUserStatus(
+    return this.adminManagementService.updateUserStatus(
       admin,
       userId,
       dto.status,
@@ -89,7 +89,7 @@ export class AdminController {
     @Query('action') action?: string,
     @Query('actorId') actorId?: string,
   ) {
-    return this.adminService.getAuditLogs({
+    return this.adminManagementService.getAuditLogs({
       page: page ? parseInt(page, 10) : 1,
       limit: limit ? parseInt(limit, 10) : 20,
       action,
@@ -101,6 +101,6 @@ export class AdminController {
   @Post('bootstrap')
   @HttpCode(HttpStatus.OK)
   async bootstrap() {
-    return this.adminService.bootstrapAdmin();
+    return this.adminManagementService.bootstrapAdmin();
   }
 }

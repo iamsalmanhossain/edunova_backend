@@ -7,15 +7,15 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { TokenService } from '@nestjs/authentication';
-import { PrismaService } from '../../core/prisma/prisma.service.js';
-import { AuditService } from '../../core/audit/audit.service.js';
-import { PasswordHasherService } from '../auth/services/password-hasher.service.js';
-import { AdminPolicy } from '../authorization/policies/admin.policy.js';
-import type { AuthenticatedUserContext } from '../auth/auth.constants.js';
+import { PrismaService } from '../../../../core/prisma/prisma.service.js';
+import { AuditService } from '../../../../core/audit/audit.service.js';
+import { PasswordHasherService } from '../../../auth/services/password-hasher.service.js';
+import { AdminPolicy } from '../../../authorization/policies/admin.policy.js';
+import type { AuthenticatedUserContext } from '../../../auth/auth.constants.js';
 
 @Injectable()
-export class AdminService {
-  private readonly logger = new Logger(AdminService.name);
+export class AdminManagementService {
+  private readonly logger = new Logger(AdminManagementService.name);
 
   constructor(
     private readonly prisma: PrismaService,
@@ -219,7 +219,6 @@ export class AdminService {
       data: { status: newStatus as any },
     });
 
-    // If account was suspended or deactivated, revoke all active sessions immediately
     if (newStatus === 'SUSPENDED' || newStatus === 'DEACTIVATED') {
       await this.tokenService.revokeAll(targetUserId);
       await this.prisma.authSession.updateMany({
