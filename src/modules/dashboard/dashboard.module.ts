@@ -13,6 +13,9 @@ import { AdminDashboardService } from './admin/overview/admin-dashboard.service.
 import { TeacherManagementController } from './admin/teacher-management/teacher-management.controller.js';
 import { TeacherManagementService } from './admin/teacher-management/teacher-management.service.js';
 
+import { StudentManagementController } from './admin/student-management/student-management.controller.js';
+import { StudentManagementService } from './admin/student-management/student-management.service.js';
+
 import { AdminBootstrapController } from './admin/bootstrap/bootstrap.controller.js';
 
 @Module({
@@ -22,6 +25,7 @@ import { AdminBootstrapController } from './admin/bootstrap/bootstrap.controller
     TeacherDashboardController,
     AdminDashboardController,
     TeacherManagementController,
+    StudentManagementController,
     AdminBootstrapController,
   ],
   providers: [
@@ -29,12 +33,14 @@ import { AdminBootstrapController } from './admin/bootstrap/bootstrap.controller
     TeacherDashboardService,
     AdminDashboardService,
     TeacherManagementService,
+    StudentManagementService,
   ],
   exports: [
     StudentDashboardService,
     TeacherDashboardService,
     AdminDashboardService,
     TeacherManagementService,
+    StudentManagementService,
   ],
 })
 export class DashboardModule {}

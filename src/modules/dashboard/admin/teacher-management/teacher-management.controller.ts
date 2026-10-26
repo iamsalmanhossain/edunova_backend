@@ -15,12 +15,22 @@ import type { Request } from 'express';
 import { TeacherManagementService } from './teacher-management.service.js';
 import { TeacherDecisionDto } from './dto/teacher-decision.dto.js';
 import { UserStatusDto } from './dto/user-status.dto.js';
+import { QueryAdminTeachersDto } from './dto/query-admin-teachers.dto.js';
 import { AdminPolicy } from '../../../authorization/policies/admin.policy.js';
 import type { AuthenticatedUserContext } from '../../../auth/auth.constants.js';
 
 @Controller('dashboard/admin')
 export class TeacherManagementController {
   constructor(private readonly teacherManagementService: TeacherManagementService) {}
+
+  @Can(AdminPolicy, 'manageUsers')
+  @Get('teachers')
+  async getAllTeachers(
+    @CurrentUser() admin: AuthenticatedUserContext,
+    @Query() query: QueryAdminTeachersDto,
+  ) {
+    return this.teacherManagementService.getAllTeachers(admin, query);
+  }
 
   @Can(AdminPolicy, 'approveTeacher')
   @Get('teachers/pending')

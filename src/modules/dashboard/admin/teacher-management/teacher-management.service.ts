@@ -12,6 +12,7 @@ import { AuditService } from '../../../../core/audit/audit.service.js';
 import { PasswordHasherService } from '../../../auth/services/password-hasher.service.js';
 import { AdminPolicy } from '../../../authorization/policies/admin.policy.js';
 import type { AuthenticatedUserContext } from '../../../auth/auth.constants.js';
+import { QueryAdminTeachersDto } from './dto/query-admin-teachers.dto.js';
 
 @Injectable()
 export class TeacherManagementService {
@@ -25,6 +26,82 @@ export class TeacherManagementService {
     private readonly passwordHasher: PasswordHasherService,
     private readonly configService: ConfigService,
   ) {}
+
+  /**
+   * Retrieves all teachers with status, approvalStatus, department, and pagination filters
+   */
+  async getAllTeachers(adminUser: AuthenticatedUserContext, query: QueryAdminTeachersDto) {
+    if (!this.adminPolicy.manageUsers(adminUser)) {
+      throw new ForbiddenException('You do not have permission to view teachers directory');
+    }
+
+    const page = Math.max(1, query.page || 1);
+    const limit = Math.min(100, Math.max(1, query.limit || 20));
+    const skip = (page - 1) * limit;
+
+    const targetInstitute =
+      adminUser.role === 'SUPER_ADMIN' ? query.instituteId : adminUser.instituteId;
+
+    const where: any = {
+      role: 'TEACHER',
+      deletedAt: null,
+      ...(query.status && { status: query.status as any }),
+      teacherProfile: {
+        deletedAt: null,
+        ...(targetInstitute && { instituteId: targetInstitute }),
+        ...(query.departmentId && { departmentId: query.departmentId }),
+        ...(query.shift && { shift: query.shift as any }),
+        ...(query.approvalStatus && { approvalStatus: query.approvalStatus as any }),
+      },
+    };
+
+    if (query.search) {
+      const search = query.search.trim();
+      where.OR = [
+        { name: { contains: search, mode: 'insensitive' } },
+        { email: { contains: search, mode: 'insensitive' } },
+        { phone: { contains: search, mode: 'insensitive' } },
+        { teacherProfile: { designation: { contains: search, mode: 'insensitive' } } },
+      ];
+    }
+
+    const [total, items] = await Promise.all([
+      this.prisma.user.count({ where }),
+      this.prisma.user.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { name: 'asc' },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          phone: true,
+          avatarUrl: true,
+          status: true,
+          createdAt: true,
+          emailVerifiedAt: true,
+          teacherProfile: {
+            include: {
+              institute: { select: { id: true, name: true, code: true } },
+              department: { select: { id: true, name: true, code: true } },
+            },
+          },
+        },
+      }),
+    ]);
+
+    return {
+      success: true,
+      meta: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+      data: items,
+    };
+  }
 
   /**
    * Retrieves pending teacher registrations within admin's institute scope
