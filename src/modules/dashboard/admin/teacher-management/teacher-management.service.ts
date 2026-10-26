@@ -14,8 +14,8 @@ import { AdminPolicy } from '../../../authorization/policies/admin.policy.js';
 import type { AuthenticatedUserContext } from '../../../auth/auth.constants.js';
 
 @Injectable()
-export class AdminManagementService {
-  private readonly logger = new Logger(AdminManagementService.name);
+export class TeacherManagementService {
+  private readonly logger = new Logger(TeacherManagementService.name);
 
   constructor(
     private readonly prisma: PrismaService,

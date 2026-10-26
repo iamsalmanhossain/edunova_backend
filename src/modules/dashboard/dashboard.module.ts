@@ -10,8 +10,8 @@ import { TeacherDashboardService } from './teacher/overview/teacher-dashboard.se
 import { AdminDashboardController } from './admin/overview/admin-dashboard.controller.js';
 import { AdminDashboardService } from './admin/overview/admin-dashboard.service.js';
 
-import { AdminManagementController } from './admin/admin-management/admin-management.controller.js';
-import { AdminManagementService } from './admin/admin-management/admin-management.service.js';
+import { TeacherManagementController } from './admin/teacher-management/teacher-management.controller.js';
+import { TeacherManagementService } from './admin/teacher-management/teacher-management.service.js';
 
 @Module({
   imports: [AuthModule],
@@ -19,19 +19,19 @@ import { AdminManagementService } from './admin/admin-management/admin-managemen
     StudentDashboardController,
     TeacherDashboardController,
     AdminDashboardController,
-    AdminManagementController,
+    TeacherManagementController,
   ],
   providers: [
     StudentDashboardService,
     TeacherDashboardService,
     AdminDashboardService,
-    AdminManagementService,
+    TeacherManagementService,
   ],
   exports: [
     StudentDashboardService,
     TeacherDashboardService,
     AdminDashboardService,
-    AdminManagementService,
+    TeacherManagementService,
   ],
 })
 export class DashboardModule {}
