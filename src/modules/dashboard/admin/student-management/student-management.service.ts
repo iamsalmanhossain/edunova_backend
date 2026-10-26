@@ -1,4 +1,6 @@
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { UserService } from '../../../user/user.service.js';
+import { UpdateUserProfileDto } from '../../../user/dto/update-user-profile.dto.js';
 import { PrismaService } from '../../../../core/prisma/prisma.service.js';
 import { AdminPolicy } from '../../../authorization/policies/admin.policy.js';
 import type { AuthenticatedUserContext } from '../../../auth/auth.constants.js';
@@ -9,6 +11,7 @@ export class StudentManagementService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly adminPolicy: AdminPolicy,
+    private readonly userService: UserService,
   ) {}
 
   /**
@@ -89,4 +92,85 @@ export class StudentManagementService {
       data: items,
     };
   }
+
+  /**
+   * Retrieves single student details by user ID or studentProfile ID
+   */
+  async getStudentById(adminUser: AuthenticatedUserContext, id: string) {
+    if (!this.adminPolicy.manageUsers(adminUser)) {
+      throw new ForbiddenException('You do not have permission to view students');
+    }
+
+    const user = await this.prisma.user.findFirst({
+      where: {
+        OR: [{ id }, { studentProfile: { id } }],
+        role: 'STUDENT',
+        deletedAt: null,
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        phone: true,
+        avatarUrl: true,
+        status: true,
+        createdAt: true,
+        emailVerifiedAt: true,
+        studentProfile: {
+          include: {
+            institute: { select: { id: true, name: true, code: true } },
+            department: { select: { id: true, name: true, code: true } },
+          },
+        },
+      },
+    });
+
+    if (!user) {
+      throw new NotFoundException('Student not found');
+    }
+
+    if (adminUser.role === 'ADMIN' && user.studentProfile?.instituteId !== adminUser.instituteId) {
+      throw new ForbiddenException('You can only view students from your own institute');
+    }
+
+    return {
+      success: true,
+      data: user,
+    };
+  }
+
+  /**
+   * Admin updates a student profile by ID
+   */
+  async updateStudentById(
+    adminUser: AuthenticatedUserContext,
+    id: string,
+    dto: UpdateUserProfileDto,
+    ipAddress?: string,
+    userAgent?: string,
+  ) {
+    if (!this.adminPolicy.manageUsers(adminUser)) {
+      throw new ForbiddenException('You do not have permission to manage students');
+    }
+
+    const targetUser = await this.prisma.user.findFirst({
+      where: {
+        OR: [{ id }, { studentProfile: { id } }],
+        role: 'STUDENT',
+        deletedAt: null,
+      },
+      include: { studentProfile: true },
+    });
+
+    if (!targetUser) {
+      throw new NotFoundException('Student not found');
+    }
+
+    if (adminUser.role === 'ADMIN' && targetUser.studentProfile?.instituteId !== adminUser.instituteId) {
+      throw new ForbiddenException('You can only update students from your own institute');
+    }
+
+    return this.userService.updateProfile(targetUser.id, dto, ipAddress, userAgent);
+  }
+
 }

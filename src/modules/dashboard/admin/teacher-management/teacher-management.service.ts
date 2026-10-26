@@ -13,6 +13,8 @@ import { PasswordHasherService } from '../../../auth/services/password-hasher.se
 import { AdminPolicy } from '../../../authorization/policies/admin.policy.js';
 import type { AuthenticatedUserContext } from '../../../auth/auth.constants.js';
 import { QueryAdminTeachersDto } from './dto/query-admin-teachers.dto.js';
+import { UserService } from '../../../user/user.service.js';
+import { UpdateUserProfileDto } from '../../../user/dto/update-user-profile.dto.js';
 
 @Injectable()
 export class TeacherManagementService {
@@ -25,6 +27,7 @@ export class TeacherManagementService {
     private readonly tokenService: TokenService,
     private readonly passwordHasher: PasswordHasherService,
     private readonly configService: ConfigService,
+    private readonly userService: UserService,
   ) {}
 
   /**
@@ -414,4 +417,129 @@ export class TeacherManagementService {
     this.logger.log('Default administrator bootstrapped successfully');
     return { success: true, message: 'Administrator account bootstrapped successfully' };
   }
+
+  /**
+   * Retrieves single teacher details by user ID or teacherProfile ID
+   */
+  async getTeacherById(adminUser: AuthenticatedUserContext, id: string) {
+    if (!this.adminPolicy.manageUsers(adminUser)) {
+      throw new ForbiddenException('You do not have permission to view teachers');
+    }
+
+    const user = await this.prisma.user.findFirst({
+      where: {
+        OR: [{ id }, { teacherProfile: { id } }],
+        role: 'TEACHER',
+        deletedAt: null,
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        phone: true,
+        avatarUrl: true,
+        status: true,
+        createdAt: true,
+        emailVerifiedAt: true,
+        teacherProfile: {
+          include: {
+            institute: { select: { id: true, name: true, code: true } },
+            department: { select: { id: true, name: true, code: true } },
+          },
+        },
+      },
+    });
+
+    if (!user) {
+      throw new NotFoundException('Teacher not found');
+    }
+
+    if (adminUser.role === 'ADMIN' && user.teacherProfile?.instituteId !== adminUser.instituteId) {
+      throw new ForbiddenException('You can only view teachers from your own institute');
+    }
+
+    return {
+      success: true,
+      data: user,
+    };
+  }
+
+  /**
+   * Admin updates teacher profile by ID
+   */
+  async updateTeacherById(
+    adminUser: AuthenticatedUserContext,
+    id: string,
+    dto: UpdateUserProfileDto,
+    ipAddress?: string,
+    userAgent?: string,
+  ) {
+    if (!this.adminPolicy.manageUsers(adminUser)) {
+      throw new ForbiddenException('You do not have permission to manage teachers');
+    }
+
+    const targetUser = await this.prisma.user.findFirst({
+      where: {
+        OR: [{ id }, { teacherProfile: { id } }],
+        role: 'TEACHER',
+        deletedAt: null,
+      },
+      include: { teacherProfile: true },
+    });
+
+    if (!targetUser) {
+      throw new NotFoundException('Teacher not found');
+    }
+
+    if (adminUser.role === 'ADMIN' && targetUser.teacherProfile?.instituteId !== adminUser.instituteId) {
+      throw new ForbiddenException('You can only update teachers from your own institute');
+    }
+
+    return this.userService.updateProfile(targetUser.id, dto, ipAddress, userAgent);
+  }
+
+  /**
+   * Admin gets any user profile by user ID
+   */
+  async getUserById(adminUser: AuthenticatedUserContext, userId: string) {
+    if (!this.adminPolicy.manageUsers(adminUser)) {
+      throw new ForbiddenException('You do not have permission to view users');
+    }
+
+    const res = await this.userService.findOne(userId);
+    const targetInstituteId =
+      res.data?.studentProfile?.instituteId || res.data?.teacherProfile?.instituteId;
+
+    if (adminUser.role === 'ADMIN' && targetInstituteId && targetInstituteId !== adminUser.instituteId) {
+      throw new ForbiddenException('You can only view users in your own institute');
+    }
+
+    return res;
+  }
+
+  /**
+   * Admin updates any user profile by user ID
+   */
+  async updateUserById(
+    adminUser: AuthenticatedUserContext,
+    userId: string,
+    dto: UpdateUserProfileDto,
+    ipAddress?: string,
+    userAgent?: string,
+  ) {
+    if (!this.adminPolicy.manageUsers(adminUser)) {
+      throw new ForbiddenException('You do not have permission to manage users');
+    }
+
+    const res = await this.userService.findOne(userId);
+    const targetInstituteId =
+      res.data?.studentProfile?.instituteId || res.data?.teacherProfile?.instituteId;
+
+    if (adminUser.role === 'ADMIN' && targetInstituteId && targetInstituteId !== adminUser.instituteId) {
+      throw new ForbiddenException('You can only update users in your own institute');
+    }
+
+    return this.userService.updateProfile(userId, dto, ipAddress, userAgent);
+  }
+
 }

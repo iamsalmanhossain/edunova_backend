@@ -114,12 +114,52 @@ export class UserService {
         },
       });
 
-      // 2. Update Student Profile if caller is a Student (rollNo & registrationNo are strictly non-updatable)
+      // 2. Update Student Profile (ensuring rollNo & registrationNo uniqueness)
       if (dto.studentProfile && user.studentProfile) {
         const sp = dto.studentProfile;
+
+        // Verify uniqueness of rollNo if changed
+        if (sp.rollNo && sp.rollNo.trim() !== user.studentProfile.rollNo) {
+          const targetDept = sp.departmentId || user.studentProfile.departmentId;
+          const targetShift = (sp.shift || user.studentProfile.shift) as any;
+          const existingRoll = await tx.studentProfile.findFirst({
+            where: {
+              instituteId: user.studentProfile.instituteId,
+              departmentId: targetDept,
+              shift: targetShift,
+              rollNo: sp.rollNo.trim(),
+              id: { not: user.studentProfile.id },
+              deletedAt: null,
+            },
+          });
+          if (existingRoll) {
+            throw new ConflictException(
+              `Student with roll number '${sp.rollNo}' already exists in this department and shift`,
+            );
+          }
+        }
+
+        // Verify uniqueness of registrationNo if changed
+        if (sp.registrationNo && sp.registrationNo.trim() !== user.studentProfile.registrationNo) {
+          const existingReg = await tx.studentProfile.findFirst({
+            where: {
+              registrationNo: sp.registrationNo.trim(),
+              id: { not: user.studentProfile.id },
+              deletedAt: null,
+            },
+          });
+          if (existingReg) {
+            throw new ConflictException(
+              `Student with registration number '${sp.registrationNo}' already exists`,
+            );
+          }
+        }
+
         await tx.studentProfile.update({
           where: { userId },
           data: {
+            ...(sp.rollNo !== undefined && { rollNo: sp.rollNo?.trim() || null }),
+            ...(sp.registrationNo !== undefined && { registrationNo: sp.registrationNo?.trim() || null }),
             ...(sp.departmentId !== undefined && { departmentId: sp.departmentId }),
             ...(sp.session !== undefined && { session: sp.session?.trim() || null }),
             ...(sp.semester !== undefined && { semester: sp.semester }),

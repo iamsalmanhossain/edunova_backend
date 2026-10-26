@@ -1266,10 +1266,10 @@
       ]
     },
     {
-      "name": "07. User Profiles (Student & Teacher Update)",
+      "name": "07. Dashboard Profiles & Admin User Management",
       "item": [
         {
-          "name": "01. Student: Get My Profile",
+          "name": "01. Get My Profile (Student / Teacher)",
           "request": {
             "method": "GET",
             "header": [
@@ -1280,20 +1280,22 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/users/profile",
+              "raw": "{{baseUrl}}/dashboard/users/me/profile",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
+                "dashboard",
                 "users",
+                "me",
                 "profile"
               ]
             },
-            "description": "Get logged in user profile (Student or Teacher) using JWT accessToken"
+            "description": "Get logged in user profile (Student or Teacher) using JWT. Replaces legacy /auth/me for dashboard."
           }
         },
         {
-          "name": "02. Student: Update Profile",
+          "name": "02. Student: Update Profile (Supports Roll & RegNo Unique Update)",
           "request": {
             "method": "PATCH",
             "header": [
@@ -1310,23 +1312,25 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Tanvir Ahmed Shanto\",\n  \"phone\": \"01799887766\",\n  \"avatarUrl\": \"https://images.unsplash.com/photo-1535713875002-d1d0cf377fde\",\n  \"studentProfile\": {\n    \"semester\": 5,\n    \"shift\": \"FIRST_SHIFT\",\n    \"gender\": \"MALE\",\n    \"session\": \"2022-2023\",\n    \"dateOfBirth\": \"2004-05-15\",\n    \"bloodGroup\": \"B+\",\n    \"guardianName\": \"Rafiqul Islam\",\n    \"guardianPhone\": \"01811223344\",\n    \"address\": \"House 42, Road 7, Sector 3, Uttara, Dhaka\"\n  }\n}"
+              "raw": "{\n  \"name\": \"Tanvir Ahmed Shanto\",\n  \"phone\": \"01799887766\",\n  \"avatarUrl\": \"https://images.unsplash.com/photo-1535713875002-d1d0cf377fde\",\n  \"studentProfile\": {\n    \"rollNo\": \"619821\",\n    \"registrationNo\": \"1502123457\",\n    \"semester\": 5,\n    \"shift\": \"FIRST_SHIFT\",\n    \"gender\": \"MALE\",\n    \"session\": \"2022-2023\",\n    \"dateOfBirth\": \"2004-05-15\",\n    \"bloodGroup\": \"B+\",\n    \"guardianName\": \"Rafiqul Islam\",\n    \"guardianPhone\": \"01811223344\",\n    \"address\": \"House 42, Road 7, Sector 3, Uttara, Dhaka\"\n  }\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/users/profile",
+              "raw": "{{baseUrl}}/dashboard/users/me/profile",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
+                "dashboard",
                 "users",
+                "me",
                 "profile"
               ]
             },
-            "description": "Student profile update. Note: email, rollNo, registrationNo are strictly NOT allowed to be modified."
+            "description": "Student profile update. Supports updating rollNo and registrationNo (must be unique). Also works with POST or PUT."
           }
         },
         {
-          "name": "03. Student: Attempt Forbidden Update (Email / Roll / RegNo -> 400 Bad Request)",
+          "name": "03. Student: Try Duplicate Roll or RegNo (Expected 409 Conflict)",
           "request": {
             "method": "PATCH",
             "header": [
@@ -1343,19 +1347,21 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"hacker@gmail.com\",\n  \"studentProfile\": {\n    \"rollNo\": \"999999\",\n    \"registrationNo\": \"8888888888\"\n  }\n}"
+              "raw": "{\n  \"studentProfile\": {\n    \"rollNo\": \"619820\",\n    \"registrationNo\": \"1502123456\"\n  }\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/users/profile",
+              "raw": "{{baseUrl}}/dashboard/users/me/profile",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
+                "dashboard",
                 "users",
+                "me",
                 "profile"
               ]
             },
-            "description": "Demonstrates rejection (400 Bad Request) when client attempts to modify non-editable email, rollNo, or registrationNo."
+            "description": "Demonstrates 409 Conflict when a student tries to change rollNo or registrationNo to one already registered by another student."
           }
         },
         {
@@ -1376,19 +1382,204 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Engr. Mahfuzur Rahman, PhD\",\n  \"phone\": \"01711223344\",\n  \"avatarUrl\": \"https://images.unsplash.com/photo-1534528741775-53994a69daeb\",\n  \"teacherProfile\": {\n    \"designation\": \"Assistant Professor & Head\",\n    \"qualification\": \"M.Sc. in Computer Science & Engineering (BUET)\",\n    \"shift\": \"FIRST_SHIFT\",\n    \"gender\": \"MALE\",\n    \"bloodGroup\": \"O+\",\n    \"dateOfBirth\": \"1985-08-20\",\n    \"dateOfJoining\": \"2015-01-10\",\n    \"bio\": \"Experienced educator with over 10 years of teaching in Computer Technology and Distributed Systems.\"\n  }\n}"
+              "raw": "{\n  \"name\": \"Engr. Mahfuzur Rahman, PhD\",\n  \"phone\": \"01711223344\",\n  \"avatarUrl\": \"https://images.unsplash.com/photo-1534528741775-53994a69daeb\",\n  \"teacherProfile\": {\n    \"designation\": \"Associate Professor & Department Head\",\n    \"qualification\": \"M.Sc. in Computer Science & Engineering (BUET)\",\n    \"shift\": \"FIRST_SHIFT\",\n    \"gender\": \"MALE\",\n    \"bloodGroup\": \"O+\",\n    \"dateOfBirth\": \"1985-08-20\",\n    \"dateOfJoining\": \"2015-01-10\",\n    \"bio\": \"Experienced educator with over 10 years of teaching in Computer Technology and Distributed Systems.\"\n  }\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/users/profile",
+              "raw": "{{baseUrl}}/dashboard/users/me/profile",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
+                "dashboard",
                 "users",
+                "me",
                 "profile"
               ]
             },
-            "description": "Teacher profile update. Modifies teacher designation, qualification, bio, etc."
+            "description": "Teacher profile update. Supports POST, PATCH, or PUT."
+          }
+        },
+        {
+          "name": "05. Admin: Get Student By ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dashboard/admin/students/{{targetUserId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dashboard",
+                "admin",
+                "students",
+                "{{targetUserId}}"
+              ]
+            },
+            "description": "Admin gets student details by user ID or student profile ID."
+          }
+        },
+        {
+          "name": "06. Admin: Update Student By ID",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Tanvir Ahmed (Updated by Admin)\",\n  \"phone\": \"01799887766\",\n  \"studentProfile\": {\n    \"rollNo\": \"619899\",\n    \"registrationNo\": \"1502999999\",\n    \"semester\": 6,\n    \"shift\": \"FIRST_SHIFT\",\n    \"session\": \"2022-2023\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/dashboard/admin/students/{{targetUserId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dashboard",
+                "admin",
+                "students",
+                "{{targetUserId}}"
+              ]
+            },
+            "description": "Admin updates student info and student profile (roll, registration, semester, etc.)."
+          }
+        },
+        {
+          "name": "07. Admin: Get Teacher By ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dashboard/admin/teachers/{{teacherProfileId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dashboard",
+                "admin",
+                "teachers",
+                "{{teacherProfileId}}"
+              ]
+            },
+            "description": "Admin gets teacher details by user ID or teacher profile ID."
+          }
+        },
+        {
+          "name": "08. Admin: Update Teacher By ID",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Engr. Mahfuzur Rahman (Updated by Admin)\",\n  \"teacherProfile\": {\n    \"designation\": \"Professor & Dean\",\n    \"shift\": \"FIRST_SHIFT\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/dashboard/admin/teachers/{{teacherProfileId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dashboard",
+                "admin",
+                "teachers",
+                "{{teacherProfileId}}"
+              ]
+            },
+            "description": "Admin updates teacher info and teacher profile."
+          }
+        },
+        {
+          "name": "09. Admin: Get Any User By User ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dashboard/admin/users/{{targetUserId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dashboard",
+                "admin",
+                "users",
+                "{{targetUserId}}"
+              ]
+            },
+            "description": "Admin gets any user profile by user ID."
+          }
+        },
+        {
+          "name": "10. Admin: Update Any User By User ID",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Updated Name by Admin\",\n  \"phone\": \"01899112233\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/dashboard/admin/users/{{targetUserId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dashboard",
+                "admin",
+                "users",
+                "{{targetUserId}}"
+              ]
+            },
+            "description": "Admin updates any user profile by user ID."
           }
         }
       ]

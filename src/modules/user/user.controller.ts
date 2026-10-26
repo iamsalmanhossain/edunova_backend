@@ -5,6 +5,8 @@ import {
   Get,
   Param,
   Patch,
+  Post,
+  Put,
   Query,
   Req,
 } from '@nestjs/common';
@@ -43,6 +45,36 @@ export class UserController {
   @Can.Anyone()
   @Patch(['profile', 'me/profile'])
   async updateMyProfile(
+    @CurrentUser() caller: AuthenticatedUserContext,
+    @Body() dto: UpdateUserProfileDto,
+    @Req() req: Request,
+  ) {
+    return this.userService.updateProfile(
+      caller.id,
+      dto,
+      req.ip,
+      req.headers['user-agent'],
+    );
+  }
+
+  @Can.Anyone()
+  @Post(['profile', 'me/profile'])
+  async updateMyProfilePost(
+    @CurrentUser() caller: AuthenticatedUserContext,
+    @Body() dto: UpdateUserProfileDto,
+    @Req() req: Request,
+  ) {
+    return this.userService.updateProfile(
+      caller.id,
+      dto,
+      req.ip,
+      req.headers['user-agent'],
+    );
+  }
+
+  @Can.Anyone()
+  @Put(['profile', 'me/profile'])
+  async updateMyProfilePut(
     @CurrentUser() caller: AuthenticatedUserContext,
     @Body() dto: UpdateUserProfileDto,
     @Req() req: Request,
@@ -116,5 +148,53 @@ export class UserController {
     }
 
     return this.userService.findOne(id);
+  }
+
+  /**
+   * Admin updates user profile by ID
+   */
+  @Can(AdminPolicy, 'manageUsers')
+  @Patch(':id')
+  async updateUserById(
+    @Param('id') id: string,
+    @Body() dto: UpdateUserProfileDto,
+    @Req() req: Request,
+  ) {
+    return this.userService.updateProfile(
+      id,
+      dto,
+      req.ip,
+      req.headers['user-agent'],
+    );
+  }
+
+  @Can(AdminPolicy, 'manageUsers')
+  @Put(':id')
+  async updateUserByIdPut(
+    @Param('id') id: string,
+    @Body() dto: UpdateUserProfileDto,
+    @Req() req: Request,
+  ) {
+    return this.userService.updateProfile(
+      id,
+      dto,
+      req.ip,
+      req.headers['user-agent'],
+    );
+  }
+
+  @Can(AdminPolicy, 'manageUsers')
+  @Post(':id')
+  async updateUserByIdPost(
+    @Param('id') id: string,
+    @Body() dto: UpdateUserProfileDto,
+    @Req() req: Request,
+  ) {
+    return this.userService.updateProfile(
+      id,
+      dto,
+      req.ip,
+      req.headers['user-agent'],
+    );
   }
 }

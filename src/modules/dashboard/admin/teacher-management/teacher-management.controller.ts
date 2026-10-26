@@ -6,6 +6,8 @@ import {
   HttpStatus,
   Param,
   Patch,
+  Post,
+  Put,
   Query,
   Req,
 } from '@nestjs/common';
@@ -16,6 +18,7 @@ import { TeacherManagementService } from './teacher-management.service.js';
 import { TeacherDecisionDto } from './dto/teacher-decision.dto.js';
 import { UserStatusDto } from './dto/user-status.dto.js';
 import { QueryAdminTeachersDto } from './dto/query-admin-teachers.dto.js';
+import { UpdateUserProfileDto } from '../../../user/dto/update-user-profile.dto.js';
 import { AdminPolicy } from '../../../authorization/policies/admin.policy.js';
 import type { AuthenticatedUserContext } from '../../../auth/auth.constants.js';
 
@@ -105,4 +108,125 @@ export class TeacherManagementController {
       actorId,
     });
   }
+
+  @Can(AdminPolicy, 'manageUsers')
+  @Get('teachers/:id')
+  async getTeacherById(
+    @CurrentUser() admin: AuthenticatedUserContext,
+    @Param('id') id: string,
+  ) {
+    return this.teacherManagementService.getTeacherById(admin, id);
+  }
+
+  @Can(AdminPolicy, 'manageUsers')
+  @Patch('teachers/:id')
+  async updateTeacherById(
+    @CurrentUser() admin: AuthenticatedUserContext,
+    @Param('id') id: string,
+    @Body() dto: UpdateUserProfileDto,
+    @Req() req: Request,
+  ) {
+    return this.teacherManagementService.updateTeacherById(
+      admin,
+      id,
+      dto,
+      req.ip,
+      req.headers['user-agent'],
+    );
+  }
+
+  @Can(AdminPolicy, 'manageUsers')
+  @Put('teachers/:id')
+  async updateTeacherByIdPut(
+    @CurrentUser() admin: AuthenticatedUserContext,
+    @Param('id') id: string,
+    @Body() dto: UpdateUserProfileDto,
+    @Req() req: Request,
+  ) {
+    return this.teacherManagementService.updateTeacherById(
+      admin,
+      id,
+      dto,
+      req.ip,
+      req.headers['user-agent'],
+    );
+  }
+
+  @Can(AdminPolicy, 'manageUsers')
+  @Post('teachers/:id')
+  async updateTeacherByIdPost(
+    @CurrentUser() admin: AuthenticatedUserContext,
+    @Param('id') id: string,
+    @Body() dto: UpdateUserProfileDto,
+    @Req() req: Request,
+  ) {
+    return this.teacherManagementService.updateTeacherById(
+      admin,
+      id,
+      dto,
+      req.ip,
+      req.headers['user-agent'],
+    );
+  }
+
+  @Can(AdminPolicy, 'manageUsers')
+  @Get('users/:userId')
+  async getUserById(
+    @CurrentUser() admin: AuthenticatedUserContext,
+    @Param('userId') userId: string,
+  ) {
+    return this.teacherManagementService.getUserById(admin, userId);
+  }
+
+  @Can(AdminPolicy, 'manageUsers')
+  @Patch('users/:userId')
+  async updateUserById(
+    @CurrentUser() admin: AuthenticatedUserContext,
+    @Param('userId') userId: string,
+    @Body() dto: UpdateUserProfileDto,
+    @Req() req: Request,
+  ) {
+    return this.teacherManagementService.updateUserById(
+      admin,
+      userId,
+      dto,
+      req.ip,
+      req.headers['user-agent'],
+    );
+  }
+
+  @Can(AdminPolicy, 'manageUsers')
+  @Put('users/:userId')
+  async updateUserByIdPut(
+    @CurrentUser() admin: AuthenticatedUserContext,
+    @Param('userId') userId: string,
+    @Body() dto: UpdateUserProfileDto,
+    @Req() req: Request,
+  ) {
+    return this.teacherManagementService.updateUserById(
+      admin,
+      userId,
+      dto,
+      req.ip,
+      req.headers['user-agent'],
+    );
+  }
+
+  @Can(AdminPolicy, 'manageUsers')
+  @Post('users/:userId')
+  async updateUserByIdPost(
+    @CurrentUser() admin: AuthenticatedUserContext,
+    @Param('userId') userId: string,
+    @Body() dto: UpdateUserProfileDto,
+    @Req() req: Request,
+  ) {
+    return this.teacherManagementService.updateUserById(
+      admin,
+      userId,
+      dto,
+      req.ip,
+      req.headers['user-agent'],
+    );
+  }
+
 }
