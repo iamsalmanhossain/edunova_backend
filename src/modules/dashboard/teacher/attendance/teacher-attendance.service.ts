@@ -10,6 +10,7 @@ import { PrismaService } from '../../../../core/prisma/prisma.service.js';
 import { GetAttendanceStudentsDto } from './dto/get-attendance-students.dto.js';
 import { CreateAttendanceSessionDto } from './dto/create-attendance-session.dto.js';
 import { QueryAttendanceHistoryDto } from './dto/query-attendance-history.dto.js';
+import { PreEnrollStudentsDto } from './dto/pre-enroll-students.dto.js';
 
 @Injectable()
 export class TeacherAttendanceService {
@@ -104,7 +105,7 @@ export class TeacherAttendanceService {
         semester: effectiveSemester,
         deletedAt: null,
         user: {
-          status: 'ACTIVE',
+          status: { in: ['ACTIVE', 'PENDING'] },
           deletedAt: null,
         },
       },
@@ -119,6 +120,7 @@ export class TeacherAttendanceService {
         semester: true,
         shift: true,
         session: true,
+        isClaimed: true,
         user: {
           select: {
             id: true,
@@ -216,7 +218,7 @@ export class TeacherAttendanceService {
         shift: profile.shift as any,
         semester: dto.semester,
         deletedAt: null,
-        user: { status: 'ACTIVE', deletedAt: null },
+        user: { status: { in: ['ACTIVE', 'PENDING'] }, deletedAt: null },
       },
       select: { id: true },
     });
@@ -492,6 +494,108 @@ export class TeacherAttendanceService {
           shift: profile.shift,
         },
         subjects: subjectStats,
+      },
+    };
+  }
+
+  /**
+   * Pre-enroll / Add students (single or bulk) to teacher's department, shift, semester.
+   * Enables taking attendance for students before they register their online accounts.
+   */
+  async preEnrollStudents(teacherUserId: string, dto: PreEnrollStudentsDto) {
+    const teacher = await this.getAuthorizedTeacher(teacherUserId);
+    const profile = teacher.teacherProfile!;
+
+    const rollSet = new Set<string>();
+    for (const st of dto.students) {
+      const roll = st.rollNo.trim();
+      if (rollSet.has(roll)) {
+        throw new BadRequestException(
+          `Duplicate roll number '${roll}' found in submitted student list.`,
+        );
+      }
+      rollSet.add(roll);
+    }
+
+    // Verify rolls do not already exist in this department & shift
+    const existing = await this.prisma.studentProfile.findMany({
+      where: {
+        instituteId: profile.instituteId,
+        departmentId: profile.departmentId!,
+        shift: profile.shift as any,
+        rollNo: { in: Array.from(rollSet) },
+        deletedAt: null,
+      },
+      select: { rollNo: true },
+    });
+
+    if (existing.length > 0) {
+      const existingRolls = existing.map((e) => e.rollNo).join(', ');
+      throw new ConflictException(
+        `Students with roll number(s) ${existingRolls} already exist in your department and shift.`,
+      );
+    }
+
+    const dummyHash = '$argon2id$v=19$m=65536,t=3,p=4$unclaimed_dummy_password_hash$edunova';
+
+    const createdList = await this.prisma.$transaction(async (tx) => {
+      const results = [];
+      for (const st of dto.students) {
+        const roll = st.rollNo.trim();
+        const placeholderEmail = `unclaimed_${profile.departmentId!.slice(0, 6)}_${profile.shift}_${roll}_${Date.now()}@edunova.local`;
+
+        const user = await tx.user.create({
+          data: {
+            name: st.name.trim(),
+            email: placeholderEmail,
+            phone: st.phone?.trim() || null,
+            password: dummyHash,
+            role: 'STUDENT',
+            status: 'PENDING',
+          },
+        });
+
+        const studentProfile = await tx.studentProfile.create({
+          data: {
+            userId: user.id,
+            instituteId: profile.instituteId,
+            departmentId: profile.departmentId!,
+            shift: profile.shift as any,
+            semester: dto.semester,
+            rollNo: roll,
+            registrationNo: st.registrationNo?.trim() || null,
+            session: dto.session?.trim() || null,
+            gender: st.gender as any,
+            guardianName: st.guardianName?.trim() || null,
+            guardianPhone: st.guardianPhone?.trim() || null,
+            isClaimed: false,
+          },
+          select: {
+            id: true,
+            rollNo: true,
+            registrationNo: true,
+            semester: true,
+            shift: true,
+            session: true,
+            isClaimed: true,
+            user: { select: { id: true, name: true } },
+          },
+        });
+
+        results.push(studentProfile);
+      }
+      return results;
+    });
+
+    return {
+      success: true,
+      message: `Successfully pre-enrolled ${createdList.length} student(s). They can now be marked in attendance and can claim their account later.`,
+      data: {
+        totalEnrolled: createdList.length,
+        department: profile.department?.name,
+        shift: profile.shift,
+        semester: dto.semester,
+        students: createdList,
       },
     };
   }

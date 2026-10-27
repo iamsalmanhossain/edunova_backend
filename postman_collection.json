@@ -1003,6 +1003,34 @@
               ]
             }
           }
+        },
+        {
+          "name": "08. Student: Claim Pre-Enrolled Account (Activate with Email & Password)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"departmentId\": \"{{departmentId}}\",\n  \"shift\": \"FIRST_SHIFT\",\n  \"rollNo\": \"610088\",\n  \"registrationNo\": \"1502610088\",\n  \"email\": \"arif.student@gmail.com\",\n  \"password\": \"Password123!\",\n  \"name\": \"Arif Ahmed\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/claim-account",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "claim-account"
+              ]
+            },
+            "description": "Students who were pre-enrolled by a teacher/admin use this endpoint to activate their account with their own email and password. Immediately receives auth tokens and retains all past attendance records!"
+          }
         }
       ]
     },
@@ -1914,6 +1942,42 @@
       "name": "10. Attendance Management (Teacher & Student)",
       "description": "Teacher and Student Attendance Management System according to academic scope rules.\n- Teacher derives institute, department, shift automatically from authenticated profile.\n- Teacher selects only semester and subject.\n- Statuses allowed: PRESENT, ABSENT only.\n- Duplicate finalized sessions prevented by unique database constraint.\n- Student views only their own stats and finalized attendance history.",
       "item": [
+        {
+          "name": "00. Teacher: Pre-Enroll Students in Bulk (Single or Multiple)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"semester\": 5,\n  \"session\": \"2024-25\",\n  \"students\": [\n    {\n      \"name\": \"Arif Ahmed\",\n      \"rollNo\": \"610088\",\n      \"registrationNo\": \"1502610088\",\n      \"gender\": \"MALE\",\n      \"phone\": \"+8801811000088\"\n    },\n    {\n      \"name\": \"Nusrat Jahan\",\n      \"rollNo\": \"610089\",\n      \"registrationNo\": \"1502610089\",\n      \"gender\": \"FEMALE\"\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/dashboard/teacher/attendance/students/pre-enroll",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dashboard",
+                "teacher",
+                "attendance",
+                "students",
+                "pre-enroll"
+              ]
+            },
+            "description": "Teacher pre-enrolls one or more students into their department, shift, semester. Automatically scopes to authenticated teacher profile. Allows taking attendance immediately even before student signs up online!"
+          }
+        },
         {
           "name": "01. Teacher: Get Eligible Students for Attendance (Semester + Subject)",
           "request": {

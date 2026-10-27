@@ -16,10 +16,24 @@ import { TeacherAttendanceService } from './teacher-attendance.service.js';
 import { GetAttendanceStudentsDto } from './dto/get-attendance-students.dto.js';
 import { CreateAttendanceSessionDto } from './dto/create-attendance-session.dto.js';
 import { QueryAttendanceHistoryDto } from './dto/query-attendance-history.dto.js';
+import { PreEnrollStudentsDto } from './dto/pre-enroll-students.dto.js';
 
 @Controller(['dashboard/teacher/attendance', 'teacher/attendance'])
 export class TeacherAttendanceController {
   constructor(private readonly attendanceService: TeacherAttendanceService) {}
+
+  /**
+   * Pre-enroll / Add students (single or bulk) for attendance taking before student signs up.
+   */
+  @Can(TeacherPolicy, 'teachClass')
+  @Post('students/pre-enroll')
+  @HttpCode(HttpStatus.CREATED)
+  async preEnrollStudents(
+    @CurrentUser() user: AuthenticatedUserContext,
+    @Body() dto: PreEnrollStudentsDto,
+  ) {
+    return this.attendanceService.preEnrollStudents(user.id, dto);
+  }
 
   /**
    * 1. Simple Attendance Selection:

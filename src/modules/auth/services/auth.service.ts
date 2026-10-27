@@ -21,6 +21,7 @@ import { ResendEmailOtpDto } from '../dto/resend-email-otp.dto.js';
 import { LoginDto } from '../dto/login.dto.js';
 import { ForgotPasswordDto } from '../dto/forgot-password.dto.js';
 import { ResetPasswordDto } from '../dto/reset-password.dto.js';
+import { ClaimStudentAccountDto } from '../dto/claim-student-account.dto.js';
 import { AuthenticatedUserContext } from '../auth.constants.js';
 
 @Injectable()
@@ -88,8 +89,25 @@ export class AuthService {
       },
     });
     if (existingStudent) {
-      throw new ConflictException(
-        `Student with roll ${dto.rollNo} already exists in this department and shift`,
+      if (existingStudent.isClaimed) {
+        throw new ConflictException(
+          `Student with roll ${dto.rollNo} already exists in this department and shift`,
+        );
+      }
+      // If student was pre-enrolled by a teacher (isClaimed === false), seamlessly claim it!
+      return this.claimStudentAccount(
+        {
+          departmentId: dto.departmentId,
+          shift: dto.shift as any,
+          rollNo: dto.rollNo.trim(),
+          registrationNo: dto.registrationNo?.trim(),
+          email: dto.email,
+          password: dto.password,
+          phone: dto.phone,
+          name: dto.name,
+        },
+        ipAddress,
+        userAgent,
       );
     }
 
@@ -256,6 +274,134 @@ export class AuthService {
       message:
         'Teacher registration received. Please verify your email. Academic permissions will be activated upon administrator approval.',
       userId: user.id,
+    };
+  }
+
+  /**
+   * Claim and activate a pre-enrolled student account (created by a teacher or administrator)
+   */
+  async claimStudentAccount(
+    dto: ClaimStudentAccountDto,
+    ipAddress?: string,
+    userAgent?: string,
+  ) {
+    const email = dto.email.trim().toLowerCase();
+
+    // 1. Look up student profile by department, shift, rollNo
+    const studentProfile = await this.prisma.studentProfile.findFirst({
+      where: {
+        departmentId: dto.departmentId,
+        shift: dto.shift as any,
+        rollNo: dto.rollNo.trim(),
+        deletedAt: null,
+      },
+      include: {
+        user: true,
+        institute: { select: { id: true, name: true, code: true } },
+        department: { select: { id: true, name: true, code: true } },
+      },
+    });
+
+    if (!studentProfile) {
+      throw new NotFoundException(
+        `No pre-enrolled student found with roll number '${dto.rollNo}' in this department and shift.`,
+      );
+    }
+
+    if (studentProfile.isClaimed) {
+      throw new ConflictException(
+        `The student account for roll '${dto.rollNo}' has already been claimed and activated. Please log in directly.`,
+      );
+    }
+
+    // 2. Check if email is already taken by another account
+    const existingUser = await this.prisma.user.findFirst({
+      where: { email, id: { not: studentProfile.userId }, deletedAt: null },
+    });
+    if (existingUser) {
+      throw new ConflictException('This email address is already in use by another account');
+    }
+
+    // 3. Hash student's password
+    const passwordHash = await this.passwordHasher.hashPassword(dto.password);
+
+    // 4. Update user & studentProfile atomically
+    const updated = await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: studentProfile.userId },
+        data: {
+          name: dto.name?.trim() || studentProfile.user.name,
+          email,
+          phone: dto.phone?.trim() || studentProfile.user.phone,
+          password: passwordHash,
+          status: 'ACTIVE',
+          emailVerifiedAt: new Date(),
+        },
+      });
+
+      return tx.studentProfile.update({
+        where: { id: studentProfile.id },
+        data: {
+          isClaimed: true,
+          ...(dto.registrationNo && { registrationNo: dto.registrationNo.trim() }),
+        },
+        include: {
+          user: {
+            select: { id: true, name: true, email: true, phone: true, role: true, status: true },
+          },
+          department: { select: { id: true, name: true, code: true } },
+          institute: { select: { id: true, name: true, code: true } },
+        },
+      });
+    });
+
+    // 5. Issue JWT tokens so student is logged in immediately
+    const issued = await this.tokenService.issue(updated.userId, {
+      claims: {
+        role: 'STUDENT',
+        instituteId: updated.instituteId,
+      },
+    });
+
+    const refreshTokenHash = createHash('sha256').update(issued.refreshToken).digest('hex');
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+
+    await this.prisma.authSession.create({
+      data: {
+        userId: updated.userId,
+        refreshTokenHash,
+        ipAddress: ipAddress || null,
+        userAgent: userAgent || null,
+        expiresAt,
+        lastUsedAt: new Date(),
+      },
+    });
+
+    // 6. Audit event
+    await this.auditService.logEvent({
+      actorId: updated.userId,
+      action: 'STUDENT_ACCOUNT_CLAIMED',
+      entityType: 'StudentProfile',
+      entityId: updated.id,
+      ipAddress,
+      userAgent,
+      metadata: {
+        rollNo: updated.rollNo,
+        departmentId: updated.departmentId,
+        shift: updated.shift,
+      },
+    });
+
+    return {
+      success: true,
+      message: 'Student account claimed and activated successfully. Welcome!',
+      data: {
+        student: updated,
+        tokens: {
+          accessToken: issued.accessToken,
+          refreshToken: issued.refreshToken,
+        },
+      },
     };
   }
 

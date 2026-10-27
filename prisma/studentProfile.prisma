@@ -14,6 +14,7 @@ model StudentProfile {
   guardianName   String?   @map("guardian_name") @db.VarChar(100)
   guardianPhone  String?   @map("guardian_phone") @db.VarChar(20)
   address        String?   @db.VarChar(255)
+  isClaimed      Boolean   @default(true) @map("is_claimed")
   deletedAt      DateTime? @map("deleted_at")
   createdAt      DateTime  @default(now()) @map("created_at")
   updatedAt      DateTime  @updatedAt @map("updated_at")

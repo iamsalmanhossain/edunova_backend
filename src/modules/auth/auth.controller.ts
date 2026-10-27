@@ -15,6 +15,7 @@ import { Throttle } from '@nestjs/throttler';
 import type { Request } from 'express';
 import { AuthService } from './services/auth.service.js';
 import { StudentRegisterDto } from './dto/student-register.dto.js';
+import { ClaimStudentAccountDto } from './dto/claim-student-account.dto.js';
 import { TeacherRegisterDto } from './dto/teacher-register.dto.js';
 import { VerifyEmailOtpDto } from './dto/verify-email-otp.dto.js';
 import { ResendEmailOtpDto } from './dto/resend-email-otp.dto.js';
@@ -27,6 +28,14 @@ import type { AuthenticatedUserContext } from './auth.constants.js';
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
+
+  @Public()
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @Post(['claim-account', 'student/claim-account'])
+  @HttpCode(HttpStatus.OK)
+  async claimStudentAccount(@Body() dto: ClaimStudentAccountDto, @Req() req: Request) {
+    return this.authService.claimStudentAccount(dto, req.ip, req.headers['user-agent']);
+  }
 
   @Public()
   @Throttle({ default: { limit: 5, ttl: 60000 } })
