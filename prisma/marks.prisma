@@ -1,0 +1,58 @@
+model Exam {
+  id           String                  @id @default(uuid()) @db.Uuid
+  instituteId  String                  @map("institute_id") @db.Uuid
+  departmentId String                  @map("department_id") @db.Uuid
+  teacherId    String                  @map("teacher_id") @db.Uuid
+  subjectId    String                  @map("subject_id") @db.Uuid
+  semester     Int
+  shift        Shift
+  session      String                  @db.VarChar(30)
+  name         String                  @db.VarChar(120)
+  examType     ExamType                @default(MID_TERM) @map("exam_type")
+  totalMarks   Float                   @map("total_marks")
+  passMarks    Float?                  @map("pass_marks")
+  examDate     DateTime?               @map("exam_date") @db.Date
+  status       ResultPublicationStatus @default(DRAFT)
+  publishedAt  DateTime?               @map("published_at")
+  remarks      String?                 @db.VarChar(255)
+  deletedAt    DateTime?               @map("deleted_at")
+  createdAt    DateTime                @default(now()) @map("created_at")
+  updatedAt    DateTime                @updatedAt @map("updated_at")
+
+  institute  Institute      @relation(fields: [instituteId], references: [id], onDelete: Restrict)
+  department Department     @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  teacher    TeacherProfile @relation(fields: [teacherId], references: [id], onDelete: Restrict)
+  subject    Subject        @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  marks      StudentMark[]
+
+  @@unique([departmentId, subjectId, semester, shift, session, name])
+  @@index([teacherId, status])
+  @@index([instituteId, departmentId, semester, shift, session])
+  @@index([deletedAt])
+  @@map("exams")
+}
+
+model StudentMark {
+  id            String                  @id @default(uuid()) @db.Uuid
+  examId        String                  @map("exam_id") @db.Uuid
+  studentId     String                  @map("student_id") @db.Uuid
+  obtainedMarks Float                   @map("obtained_marks")
+  totalMarks    Float                   @map("total_marks")
+  percentage    Float
+  grade         String?                 @db.VarChar(10)
+  gradePoint    Float?                  @map("grade_point")
+  remarks       String?                 @db.VarChar(255)
+  status        ResultPublicationStatus @default(DRAFT)
+  deletedAt     DateTime?               @map("deleted_at")
+  createdAt     DateTime                @default(now()) @map("created_at")
+  updatedAt     DateTime                @updatedAt @map("updated_at")
+
+  exam    Exam           @relation(fields: [examId], references: [id], onDelete: Cascade)
+  student StudentProfile @relation(fields: [studentId], references: [id], onDelete: Restrict)
+
+  @@unique([examId, studentId])
+  @@index([studentId, status])
+  @@index([examId, status])
+  @@index([deletedAt])
+  @@map("student_marks")
+}
