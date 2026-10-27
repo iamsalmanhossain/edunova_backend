@@ -1,0 +1,45 @@
+model AttendanceSession {
+  id           String                  @id @default(uuid()) @db.Uuid
+  instituteId  String                  @map("institute_id") @db.Uuid
+  departmentId String                  @map("department_id") @db.Uuid
+  teacherId    String                  @map("teacher_id") @db.Uuid
+  subjectId    String                  @map("subject_id") @db.Uuid
+  semester     Int
+  shift        Shift
+  date         DateTime                @db.Date
+  status       AttendanceSessionStatus @default(FINALIZED)
+  remarks      String?                 @db.VarChar(255)
+  deletedAt    DateTime?               @map("deleted_at")
+  createdAt    DateTime                @default(now()) @map("created_at")
+  updatedAt    DateTime                @updatedAt @map("updated_at")
+
+  institute  Institute          @relation(fields: [instituteId], references: [id], onDelete: Restrict)
+  department Department         @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  teacher    TeacherProfile     @relation(fields: [teacherId], references: [id], onDelete: Restrict)
+  subject    Subject            @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  records    AttendanceRecord[]
+
+  @@unique([departmentId, subjectId, semester, shift, date])
+  @@index([teacherId, date])
+  @@index([instituteId, departmentId, semester, shift, date])
+  @@index([deletedAt])
+  @@map("attendance_sessions")
+}
+
+model AttendanceRecord {
+  id        String           @id @default(uuid()) @db.Uuid
+  sessionId String           @map("session_id") @db.Uuid
+  studentId String           @map("student_id") @db.Uuid
+  status    AttendanceStatus
+  remarks   String?          @db.VarChar(150)
+  createdAt DateTime         @default(now()) @map("created_at")
+  updatedAt DateTime         @updatedAt @map("updated_at")
+
+  session AttendanceSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  student StudentProfile    @relation(fields: [studentId], references: [id], onDelete: Restrict)
+
+  @@unique([sessionId, studentId])
+  @@index([studentId, status])
+  @@index([sessionId])
+  @@map("attendance_records")
+}

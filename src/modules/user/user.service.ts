@@ -185,10 +185,14 @@ export class UserService {
       // 3. Update Teacher Profile if caller is a Teacher
       if (dto.teacherProfile && user.teacherProfile) {
         const tp = dto.teacherProfile;
+        if (tp.departmentId && tp.departmentId !== user.teacherProfile.departmentId) {
+          throw new BadRequestException(
+            'Teachers are not permitted to change their department or institution through profile updates. Please contact an administrator.',
+          );
+        }
         await tx.teacherProfile.update({
           where: { userId },
           data: {
-            ...(tp.departmentId !== undefined && { departmentId: tp.departmentId }),
             ...(tp.shift !== undefined && { shift: tp.shift as any }),
             ...(tp.designation !== undefined && { designation: tp.designation?.trim() || null }),
             ...(tp.qualification !== undefined && { qualification: tp.qualification?.trim() || null }),

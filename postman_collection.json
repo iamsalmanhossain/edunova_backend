@@ -45,6 +45,11 @@
       "key": "instituteId",
       "value": "",
       "type": "string"
+    },
+    {
+      "key": "sessionId",
+      "value": "",
+      "type": "string"
     }
   ],
   "item": [
@@ -1901,6 +1906,250 @@
               ]
             },
             "description": "Security Verification: A teacher cannot bypass their shift scope. Attempting to filter by unauthorized shift is rejected with 403 Forbidden."
+          }
+        }
+      ]
+    },
+    {
+      "name": "10. Attendance Management (Teacher & Student)",
+      "description": "Teacher and Student Attendance Management System according to academic scope rules.\n- Teacher derives institute, department, shift automatically from authenticated profile.\n- Teacher selects only semester and subject.\n- Statuses allowed: PRESENT, ABSENT only.\n- Duplicate finalized sessions prevented by unique database constraint.\n- Student views only their own stats and finalized attendance history.",
+      "item": [
+        {
+          "name": "01. Teacher: Get Eligible Students for Attendance (Semester + Subject)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dashboard/teacher/attendance/students?semester=2&subjectId={{subjectId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dashboard",
+                "teacher",
+                "attendance",
+                "students"
+              ],
+              "query": [
+                {
+                  "key": "semester",
+                  "value": "2",
+                  "description": "Target semester"
+                },
+                {
+                  "key": "subjectId",
+                  "value": "{{subjectId}}",
+                  "description": "Valid subject belonging to teacher department and semester"
+                }
+              ]
+            },
+            "description": "Teacher selects ONLY semester & subjectId. Backend automatically derives teacher institution, department, and default profile shift, returning eligible enrolled students."
+          }
+        },
+        {
+          "name": "02. Teacher: Submit Attendance Session (Bulk Mark Present/Absent)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"semester\": 2,\n  \"subjectId\": \"{{subjectId}}\",\n  \"date\": \"2026-10-27\",\n  \"remarks\": \"Regular morning lab session\",\n  \"records\": [\n    {\n      \"studentId\": \"REPLACE_WITH_STUDENT_PROFILE_ID_1\",\n      \"status\": \"PRESENT\",\n      \"remarks\": \"On time\"\n    },\n    {\n      \"studentId\": \"REPLACE_WITH_STUDENT_PROFILE_ID_2\",\n      \"status\": \"ABSENT\",\n      \"remarks\": \"Informed sick leave\"\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/dashboard/teacher/attendance/sessions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dashboard",
+                "teacher",
+                "attendance",
+                "sessions"
+              ]
+            },
+            "description": "Teacher submits class attendance. Saves session with status FINALIZED and creates records for each student with PRESENT or ABSENT. Prevents duplicate submissions for same department, subject, semester, shift, and date."
+          }
+        },
+        {
+          "name": "03. Teacher: Attendance Sessions History",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dashboard/teacher/attendance/sessions?semester=2&page=1&limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dashboard",
+                "teacher",
+                "attendance",
+                "sessions"
+              ],
+              "query": [
+                {
+                  "key": "semester",
+                  "value": "2"
+                },
+                {
+                  "key": "subjectId",
+                  "value": "{{subjectId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "View list of finalized attendance sessions conducted within the teacher authorized scope."
+          }
+        },
+        {
+          "name": "04. Teacher: View Single Session Details with Student Records",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dashboard/teacher/attendance/sessions/{{sessionId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dashboard",
+                "teacher",
+                "attendance",
+                "sessions",
+                "{{sessionId}}"
+              ]
+            },
+            "description": "View comprehensive details of an attendance session including summary and student Present/Absent records."
+          }
+        },
+        {
+          "name": "05. Teacher: Attendance Stats & Department Summary",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dashboard/teacher/attendance/stats",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dashboard",
+                "teacher",
+                "attendance",
+                "stats"
+              ]
+            },
+            "description": "Aggregated attendance statistics across department subjects for the teacher current shift."
+          }
+        },
+        {
+          "name": "06. Student: My Attendance Stats (Subject-Wise Percentages)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dashboard/student/attendance/my-stats",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dashboard",
+                "student",
+                "attendance",
+                "my-stats"
+              ]
+            },
+            "description": "Student views their subject-wise attendance percentages calculated using formula: (Present Sessions / Eligible Finalized Sessions Held) * 100."
+          }
+        },
+        {
+          "name": "07. Student: My Attendance History Log",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dashboard/student/attendance/my-history?page=1&limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dashboard",
+                "student",
+                "attendance",
+                "my-history"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "subjectId",
+                  "value": "{{subjectId}}",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Student views only their personal attendance log history."
           }
         }
       ]

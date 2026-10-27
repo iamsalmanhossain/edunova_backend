@@ -10,6 +10,7 @@ model Subject {
   updatedAt    DateTime  @updatedAt @map("updated_at")
 
   department Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  attendanceSessions AttendanceSession[]
 
   @@unique([departmentId, code])
   @@index([departmentId, semester])

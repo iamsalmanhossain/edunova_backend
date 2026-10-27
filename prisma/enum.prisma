@@ -29,3 +29,13 @@ enum Shift {
   SECOND_SHIFT
 }
 
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+}
+
+enum AttendanceSessionStatus {
+  DRAFT
+  FINALIZED
+}
+
