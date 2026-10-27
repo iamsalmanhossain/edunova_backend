@@ -174,19 +174,22 @@ export class TeacherMarksService {
     const teacherUser = await this.getAuthorizedTeacher(teacherUserId);
     const teacherProfile = teacherUser.teacherProfile!;
 
+    const semesterNum = query.semester != null ? Number(query.semester) : undefined;
+    const sessionStr = query.session ? query.session.trim() : undefined;
+
     const where: Prisma.ExamWhereInput = {
       instituteId: teacherProfile.instituteId,
       departmentId: teacherProfile.departmentId,
       shift: teacherProfile.shift,
       deletedAt: null,
-      ...(query.semester && { semester: query.semester }),
+      ...(semesterNum && { semester: semesterNum }),
       ...(query.subjectId && { subjectId: query.subjectId }),
-      ...(query.session && { session: query.session }),
+      ...(sessionStr && { session: sessionStr }),
       ...(query.status && { status: query.status }),
     };
 
-    const page = query.page || 1;
-    const limit = query.limit || 20;
+    const page = Math.max(1, Number(query.page) || 1);
+    const limit = Math.max(1, Math.min(100, Number(query.limit) || 20));
     const skip = (page - 1) * limit;
 
     const [total, exams] = await Promise.all([

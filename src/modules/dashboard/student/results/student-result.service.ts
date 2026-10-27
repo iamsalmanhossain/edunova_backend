@@ -46,8 +46,8 @@ export class StudentResultService {
         exam: {
           deletedAt: null,
           status: ResultPublicationStatus.PUBLISHED,
-          ...(query.semester && { semester: query.semester }),
-          ...(query.session && { session: query.session }),
+          ...(query.semester != null && { semester: Number(query.semester) }),
+          ...(query.session && { session: query.session.trim() }),
           ...(query.examType && { examType: query.examType }),
         },
       },
