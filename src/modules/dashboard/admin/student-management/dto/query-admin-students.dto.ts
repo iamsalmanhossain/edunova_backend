@@ -51,4 +51,8 @@ export class QueryAdminStudentsDto {
   @IsOptional()
   @IsUUID('4')
   instituteId?: string;
+
+  @IsOptional()
+  @IsUUID('4')
+  subjectId?: string;
 }

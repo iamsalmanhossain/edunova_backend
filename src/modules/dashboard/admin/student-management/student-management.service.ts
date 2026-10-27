@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { UserService } from '../../../user/user.service.js';
 import { UpdateUserProfileDto } from '../../../user/dto/update-user-profile.dto.js';
 import { PrismaService } from '../../../../core/prisma/prisma.service.js';
@@ -29,6 +29,28 @@ export class StudentManagementService {
     const targetInstitute =
       adminUser.role === 'SUPER_ADMIN' ? query.instituteId : adminUser.instituteId;
 
+    let targetSemester = query.semester;
+    let targetDept = query.departmentId;
+
+    if (query.subjectId) {
+      const subject = await this.prisma.subject.findUnique({
+        where: { id: query.subjectId },
+      });
+      if (!subject || subject.deletedAt) {
+        throw new NotFoundException('Selected subject not found');
+      }
+      if (targetDept && subject.departmentId !== targetDept) {
+        throw new BadRequestException('Selected subject does not belong to the specified department');
+      }
+      if (targetSemester && targetSemester !== subject.semester) {
+        throw new BadRequestException(
+          `Subject '${subject.name}' belongs to semester ${subject.semester}, but semester ${targetSemester} was requested.`,
+        );
+      }
+      targetSemester = subject.semester;
+      targetDept = subject.departmentId;
+    }
+
     const where: any = {
       role: 'STUDENT',
       deletedAt: null,
@@ -36,8 +58,8 @@ export class StudentManagementService {
       studentProfile: {
         deletedAt: null,
         ...(targetInstitute && { instituteId: targetInstitute }),
-        ...(query.departmentId && { departmentId: query.departmentId }),
-        ...(query.semester && { semester: query.semester }),
+        ...(targetDept && { departmentId: targetDept }),
+        ...(targetSemester && { semester: targetSemester }),
         ...(query.shift && { shift: query.shift as any }),
         ...(query.session && { session: { contains: query.session, mode: 'insensitive' } }),
         ...(query.rollNo && { rollNo: { contains: query.rollNo, mode: 'insensitive' } }),

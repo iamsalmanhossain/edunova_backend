@@ -1773,6 +1773,137 @@
           }
         }
       ]
+    },
+    {
+      "name": "08. Teacher Dashboard & Student Directory",
+      "item": [
+        {
+          "name": "01. Teacher: Dashboard Overview (Classes, Total Students, Scope)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{teacherToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dashboard/teacher/overview",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dashboard",
+                "teacher",
+                "overview"
+              ]
+            },
+            "description": "Teacher Dashboard Overview: Returns verified teacher profile, authoritative scope [instituteId, departmentId, shift], operational metrics (assignedClasses, todaysClasses, upcomingClasses), and totalStudents (unique active students in teacher authorized scope)."
+          }
+        },
+        {
+          "name": "02. Teacher: Student Directory (All Students within Scope)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{teacherToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dashboard/teacher/students?page=1&limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dashboard",
+                "teacher",
+                "students"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "Teacher Student Directory: Returns all active students strictly within the teacher authorized institution, department, and permitted shift."
+          }
+        },
+        {
+          "name": "03. Teacher: Student Directory (Filter by Semester & Search)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{teacherToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dashboard/teacher/students?semester=4&search=Tanvir",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dashboard",
+                "teacher",
+                "students"
+              ],
+              "query": [
+                {
+                  "key": "semester",
+                  "value": "4"
+                },
+                {
+                  "key": "search",
+                  "value": "Tanvir"
+                }
+              ]
+            },
+            "description": "Teacher Student Directory: Filters students by semester and search keyword within the teacher authorized scope."
+          }
+        },
+        {
+          "name": "04. Teacher: Attempt Unauthorized Shift Access (Expected 403 Forbidden)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{teacherToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dashboard/teacher/students?shift=SECOND_SHIFT",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dashboard",
+                "teacher",
+                "students"
+              ],
+              "query": [
+                {
+                  "key": "shift",
+                  "value": "SECOND_SHIFT"
+                }
+              ]
+            },
+            "description": "Security Verification: A teacher cannot bypass their shift scope. Attempting to filter by unauthorized shift is rejected with 403 Forbidden."
+          }
+        }
+      ]
     }
   ]
 }

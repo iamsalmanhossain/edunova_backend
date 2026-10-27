@@ -20,6 +20,7 @@ import { InstituteModule } from './modules/institute/institute.module.js';
 import { DepartmentModule } from './modules/department/department.module.js';
 import { SubjectModule } from './modules/subject/subject.module.js';
 import { DashboardModule } from './modules/dashboard/dashboard.module.js';
+import { UploaderModule } from './modules/uploader/uploader.module.js';
 
 import { GlobalExceptionFilter } from './common/filters/http-exception.filter.js';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor.js';
@@ -55,6 +56,7 @@ import { TransformInterceptor } from './common/interceptors/transform.intercepto
     DepartmentModule,
     SubjectModule,
     DashboardModule,
+    UploaderModule,
   ],
   controllers: [AppController],
   providers: [

@@ -262,14 +262,36 @@ export class UserService {
 
     const targetInstitute = instituteId || query.instituteId;
 
+    let targetSemester = query.semester;
+    let targetDept = query.departmentId;
+
+    if (query.subjectId) {
+      const subject = await this.prisma.subject.findUnique({
+        where: { id: query.subjectId },
+      });
+      if (!subject || subject.deletedAt) {
+        throw new NotFoundException('Selected subject not found');
+      }
+      if (targetDept && subject.departmentId !== targetDept) {
+        throw new BadRequestException('Selected subject does not belong to the specified department');
+      }
+      if (targetSemester && targetSemester !== subject.semester) {
+        throw new BadRequestException(
+          `Subject '${subject.name}' belongs to semester ${subject.semester}, but semester ${targetSemester} was requested.`,
+        );
+      }
+      targetSemester = subject.semester;
+      targetDept = subject.departmentId;
+    }
+
     const where: any = {
       role: 'STUDENT',
       deletedAt: null,
       studentProfile: {
         deletedAt: null,
         ...(targetInstitute && { instituteId: targetInstitute }),
-        ...(query.departmentId && { departmentId: query.departmentId }),
-        ...(query.semester && { semester: query.semester }),
+        ...(targetDept && { departmentId: targetDept }),
+        ...(targetSemester && { semester: targetSemester }),
         ...(query.shift && { shift: query.shift as any }),
         ...(query.rollNo && { rollNo: { contains: query.rollNo, mode: 'insensitive' } }),
       },
