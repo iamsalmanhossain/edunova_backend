@@ -12,6 +12,7 @@ model Department {
   studentProfiles      StudentProfile[]
   teacherProfiles      TeacherProfile[]
   attendanceSessions   AttendanceSession[]
+  exams                Exam[]
 
   @@index([deletedAt])
   @@map("departments")

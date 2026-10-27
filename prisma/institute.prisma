@@ -15,6 +15,7 @@ model Institute {
   studentProfiles      StudentProfile[]
   teacherProfiles      TeacherProfile[]
   attendanceSessions   AttendanceSession[]
+  exams                Exam[]
 
   @@index([division])
   @@index([district])
