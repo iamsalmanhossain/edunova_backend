@@ -39,3 +39,8 @@ enum AttendanceSessionStatus {
   FINALIZED
 }
 
+enum AttendanceType {
+  THEORY
+  PRACTICAL
+}
+

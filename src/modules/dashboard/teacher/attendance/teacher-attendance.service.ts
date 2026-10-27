@@ -192,21 +192,24 @@ export class TeacherAttendanceService {
       throw new BadRequestException('Invalid date provided');
     }
 
-    // 3. Prevent duplicate finalized session for same department, subject, semester, shift, and date
+    const sessionType = dto.type === 'LAB' ? 'PRACTICAL' : (dto.type || 'THEORY');
+
+    // 3. Prevent duplicate finalized session for same department, subject, semester, shift, date, and type
     const existingSession = await this.prisma.attendanceSession.findFirst({
       where: {
-        departmentId: profile.departmentId,
+        departmentId: profile.departmentId!,
         subjectId: dto.subjectId,
         semester: dto.semester,
         shift: profile.shift as any,
         date: sessionDate,
+        type: sessionType as any,
         deletedAt: null,
       },
     });
 
     if (existingSession) {
       throw new ConflictException(
-        `Attendance for '${subject.name}' (Semester ${dto.semester}, ${profile.shift}) on date ${dto.date} has already been submitted.`,
+        `Attendance for '${subject.name}' (${sessionType}, Semester ${dto.semester}, ${profile.shift}) on date ${dto.date} has already been submitted.`,
       );
     }
 
@@ -255,6 +258,7 @@ export class TeacherAttendanceService {
           subjectId: dto.subjectId,
           semester: dto.semester,
           shift: profile.shift as any,
+          type: sessionType as any,
           date: sessionDate,
           status: 'FINALIZED',
           remarks: dto.remarks?.trim() || null,
@@ -320,6 +324,9 @@ export class TeacherAttendanceService {
       status: 'FINALIZED',
       ...(query.subjectId && { subjectId: query.subjectId }),
       ...(query.semester && { semester: query.semester }),
+      ...(query.type && {
+        type: (query.type === 'LAB' ? 'PRACTICAL' : query.type) as any,
+      }),
       ...(query.startDate && { date: { gte: new Date(query.startDate) } }),
       ...(query.endDate && { date: { lte: new Date(query.endDate) } }),
     };
@@ -471,11 +478,35 @@ export class TeacherAttendanceService {
           });
         }
 
+        const theorySessionsHeld = await this.prisma.attendanceSession.count({
+          where: {
+            departmentId: profile.departmentId!,
+            shift: profile.shift as any,
+            subjectId: subj.id,
+            type: 'THEORY',
+            status: 'FINALIZED',
+            deletedAt: null,
+          },
+        });
+
+        const practicalSessionsHeld = await this.prisma.attendanceSession.count({
+          where: {
+            departmentId: profile.departmentId!,
+            shift: profile.shift as any,
+            subjectId: subj.id,
+            type: 'PRACTICAL',
+            status: 'FINALIZED',
+            deletedAt: null,
+          },
+        });
+
         return {
           subjectId: subj.id,
           subjectName: subj.name,
           subjectCode: subj.code,
           semester: subj.semester,
+          theorySessionsHeld,
+          practicalSessionsHeld,
           totalSessionsHeld: totalSessions,
           averageAttendanceRate:
             totalRecords > 0

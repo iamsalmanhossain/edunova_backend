@@ -1,17 +1,23 @@
 import { Type } from 'class-transformer';
 import {
   IsDateString,
+  IsEnum,
   IsInt,
   IsOptional,
   IsUUID,
   Max,
   Min,
 } from 'class-validator';
+import { AttendanceTypeDto } from './create-attendance-session.dto.js';
 
 export class QueryAttendanceHistoryDto {
   @IsUUID('4')
   @IsOptional()
   subjectId?: string;
+
+  @IsEnum(AttendanceTypeDto)
+  @IsOptional()
+  type?: AttendanceTypeDto;
 
   @IsInt()
   @Min(1)

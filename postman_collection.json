@@ -2017,7 +2017,7 @@
           }
         },
         {
-          "name": "02. Teacher: Submit Attendance Session (Bulk Mark Present/Absent)",
+          "name": "02. Teacher: Submit Attendance Session (Theory or Practical/Lab)",
           "request": {
             "method": "POST",
             "header": [
@@ -2034,7 +2034,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"semester\": 2,\n  \"subjectId\": \"{{subjectId}}\",\n  \"date\": \"2026-10-27\",\n  \"remarks\": \"Regular morning lab session\",\n  \"records\": [\n    {\n      \"studentId\": \"REPLACE_WITH_STUDENT_PROFILE_ID_1\",\n      \"status\": \"PRESENT\",\n      \"remarks\": \"On time\"\n    },\n    {\n      \"studentId\": \"REPLACE_WITH_STUDENT_PROFILE_ID_2\",\n      \"status\": \"ABSENT\",\n      \"remarks\": \"Informed sick leave\"\n    }\n  ]\n}"
+              "raw": "{\n  \"semester\": 2,\n  \"subjectId\": \"{{subjectId}}\",\n  \"date\": \"2026-10-27\",\n  \"remarks\": \"Regular morning lab session\",\n  \"records\": [\n    {\n      \"studentId\": \"REPLACE_WITH_STUDENT_PROFILE_ID_1\",\n      \"status\": \"PRESENT\",\n      \"remarks\": \"On time\"\n    },\n    {\n      \"studentId\": \"REPLACE_WITH_STUDENT_PROFILE_ID_2\",\n      \"status\": \"ABSENT\",\n      \"remarks\": \"Informed sick leave\"\n    }\n  ],\n  \"type\": \"THEORY\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/dashboard/teacher/attendance/sessions",
@@ -2049,6 +2049,42 @@
               ]
             },
             "description": "Teacher submits class attendance. Saves session with status FINALIZED and creates records for each student with PRESENT or ABSENT. Prevents duplicate submissions for same department, subject, semester, shift, and date."
+          },
+          "description": "Submit class attendance for either THEORY or PRACTICAL/LAB class. Defaults to THEORY if omitted. You can conduct both a Theory class and a Practical class on the same date for the same subject!"
+        },
+        {
+          "name": "02b. Teacher: Submit Practical / Lab Attendance Session",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"semester\": 2,\n  \"subjectId\": \"{{subjectId}}\",\n  \"date\": \"2026-10-27\",\n  \"type\": \"PRACTICAL\",\n  \"remarks\": \"Afternoon Hardware Lab Practical\",\n  \"records\": [\n    {\n      \"studentId\": \"REPLACE_WITH_STUDENT_PROFILE_ID_1\",\n      \"status\": \"PRESENT\",\n      \"remarks\": \"Completed lab experiment\"\n    },\n    {\n      \"studentId\": \"REPLACE_WITH_STUDENT_PROFILE_ID_2\",\n      \"status\": \"ABSENT\",\n      \"remarks\": \"Absent from lab\"\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/dashboard/teacher/attendance/sessions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dashboard",
+                "teacher",
+                "attendance",
+                "sessions"
+              ]
+            },
+            "description": "Submit attendance for PRACTICAL/LAB session. Tracks practical attendance separately from theory."
           }
         },
         {
@@ -2090,6 +2126,12 @@
                 {
                   "key": "limit",
                   "value": "20"
+                },
+                {
+                  "key": "type",
+                  "value": "THEORY",
+                  "description": "Filter by session type: THEORY or PRACTICAL",
+                  "disabled": true
                 }
               ]
             },

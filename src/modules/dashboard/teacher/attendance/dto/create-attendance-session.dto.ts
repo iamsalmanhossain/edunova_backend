@@ -20,6 +20,12 @@ export enum AttendanceStatusDto {
   ABSENT = 'ABSENT',
 }
 
+export enum AttendanceTypeDto {
+  THEORY = 'THEORY',
+  PRACTICAL = 'PRACTICAL',
+  LAB = 'LAB',
+}
+
 export class AttendanceRecordItemDto {
   @IsUUID('4', { message: 'studentId must be a valid UUID' })
   @IsNotEmpty()
@@ -50,6 +56,10 @@ export class CreateAttendanceSessionDto {
   @IsDateString({}, { message: 'date must be a valid ISO date string (YYYY-MM-DD)' })
   @IsNotEmpty({ message: 'date is required' })
   date: string;
+
+  @IsEnum(AttendanceTypeDto, { message: 'type must be THEORY, PRACTICAL, or LAB' })
+  @IsOptional()
+  type?: AttendanceTypeDto = AttendanceTypeDto.THEORY;
 
   @IsString()
   @IsOptional()

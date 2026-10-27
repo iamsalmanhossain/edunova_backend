@@ -28,6 +28,7 @@ export class StudentAttendanceController {
     @Query()
     query: {
       subjectId?: string;
+      type?: string;
       startDate?: string;
       endDate?: string;
       page?: number;

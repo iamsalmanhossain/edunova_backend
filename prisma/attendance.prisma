@@ -6,6 +6,7 @@ model AttendanceSession {
   subjectId    String                  @map("subject_id") @db.Uuid
   semester     Int
   shift        Shift
+  type         AttendanceType          @default(THEORY)
   date         DateTime                @db.Date
   status       AttendanceSessionStatus @default(FINALIZED)
   remarks      String?                 @db.VarChar(255)
@@ -19,9 +20,9 @@ model AttendanceSession {
   subject    Subject            @relation(fields: [subjectId], references: [id], onDelete: Restrict)
   records    AttendanceRecord[]
 
-  @@unique([departmentId, subjectId, semester, shift, date])
+  @@unique([departmentId, subjectId, semester, shift, date, type])
   @@index([teacherId, date])
-  @@index([instituteId, departmentId, semester, shift, date])
+  @@index([instituteId, departmentId, semester, shift, date, type])
   @@index([deletedAt])
   @@map("attendance_sessions")
 }

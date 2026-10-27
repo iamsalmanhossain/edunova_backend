@@ -255,7 +255,22 @@ async function runAttendanceTests() {
     }
     assert(
       duplicateSessionCaught,
-      'Test 8b: Duplicate attendance session for same date/subject/shift is rejected with 409 Conflict',
+      'Test 8b: Duplicate attendance session for same date/subject/shift/type is rejected with 409 Conflict',
+    );
+
+    // Test 8c: Practical/Lab session on the SAME date is allowed
+    const practicalSession = await teacherAttendanceService.createSession(teacherUser.id, {
+      semester: subject.semester,
+      subjectId: subject.id,
+      date: testDate,
+      type: 'PRACTICAL' as any,
+      records: recordsPayload as any,
+      remarks: 'Automated Lab/Practical Session',
+    });
+
+    assert(
+      practicalSession.success === true && practicalSession.data?.session?.type === 'PRACTICAL',
+      'Test 8c: Separate PRACTICAL/LAB attendance session on the same date is successfully created',
     );
 
     // -------------------------------------------------------------
