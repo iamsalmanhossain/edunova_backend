@@ -1,8 +1,13 @@
 import 'dotenv/config';
 import {
   AccountStatus,
+  AttendanceSessionStatus,
+  AttendanceStatus,
+  AttendanceType,
+  ExamType,
   Gender,
   PrismaClient,
+  ResultPublicationStatus,
   Shift,
   TeacherApprovalStatus,
   UserRole,
@@ -174,9 +179,12 @@ async function main() {
   console.log('📚 Seeding 30 Subjects across 4 Departments...');
 
   const subjectsData = [
-    // 1. CST - 8 Subjects
+    // 1. CST - 11 Subjects
     { dept: 'CST', code: '66611', name: 'Computer Application', semester: 1, credit: 2.0 },
     { dept: 'CST', code: '66621', name: 'Electrical Engineering Fundamental', semester: 2, credit: 3.0 },
+    { dept: 'CST', code: '65921', name: 'Mathematics II', semester: 2, credit: 3.0 },
+    { dept: 'CST', code: '65922', name: 'Physics II', semester: 2, credit: 3.0 },
+    { dept: 'CST', code: '65712', name: 'English II', semester: 2, credit: 2.0 },
     { dept: 'CST', code: '66631', name: 'Programming in Python', semester: 3, credit: 3.0 },
     { dept: 'CST', code: '66641', name: 'Data Structure & Algorithms', semester: 4, credit: 3.0 },
     { dept: 'CST', code: '66642', name: 'Web Development Basics', semester: 4, credit: 3.0 },
@@ -1137,6 +1145,359 @@ async function main() {
   }
 
   console.log(`✅ Seeded ${studentsData.length} Students with full profile & active accounts`);
+
+  // ==========================================
+  // 6. Seed Attendance Sessions & Records (12-14 Days)
+  // ==========================================
+  console.log('📋 Seeding 12-14 Days of Attendance Sessions (Theory & Practical) with Present/Absent records...');
+
+  const teacher1User = await prisma.user.findFirst({
+    where: { email: 'teacher1@gmail.com' },
+    include: { teacherProfile: true },
+  });
+
+  const cstDept = departments['CST'];
+  const subjectElectrical = await prisma.subject.findFirst({
+    where: { departmentId: cstDept.id, code: '66621' },
+  });
+  const subjectMath = await prisma.subject.findFirst({
+    where: { departmentId: cstDept.id, code: '65921' },
+  });
+  const subjectPhysics = await prisma.subject.findFirst({
+    where: { departmentId: cstDept.id, code: '65922' },
+  });
+  const subjectEnglish = await prisma.subject.findFirst({
+    where: { departmentId: cstDept.id, code: '65712' },
+  });
+
+  if (teacher1User?.teacherProfile && subjectElectrical) {
+    const sem2Students = await prisma.studentProfile.findMany({
+      where: {
+        instituteId: kipi.id,
+        departmentId: cstDept.id,
+        semester: 2,
+        shift: Shift.FIRST_SHIFT,
+        deletedAt: null,
+      },
+    });
+
+    if (sem2Students.length > 0) {
+      // 12 distinct class dates in October 2024
+      const attendanceDates = [
+        '2024-10-06', '2024-10-07', '2024-10-08', '2024-10-09',
+        '2024-10-10', '2024-10-13', '2024-10-14', '2024-10-15',
+        '2024-10-16', '2024-10-20', '2024-10-21', '2024-10-22',
+      ];
+
+      // 6.1 Theory Sessions across 12 days
+      for (let dayIndex = 0; dayIndex < attendanceDates.length; dayIndex++) {
+        const dateStr = attendanceDates[dayIndex];
+        const dateObj = new Date(dateStr);
+
+        const theorySession = await prisma.attendanceSession.upsert({
+          where: {
+            departmentId_subjectId_semester_shift_date_type: {
+              departmentId: cstDept.id,
+              subjectId: subjectElectrical.id,
+              semester: 2,
+              shift: Shift.FIRST_SHIFT,
+              date: dateObj,
+              type: AttendanceType.THEORY,
+            },
+          },
+          update: {
+            status: AttendanceSessionStatus.FINALIZED,
+            remarks: `Theory Lecture #${dayIndex + 1} - Electrical Fundamentals`,
+          },
+          create: {
+            instituteId: kipi.id,
+            departmentId: cstDept.id,
+            teacherId: teacher1User.teacherProfile.id,
+            subjectId: subjectElectrical.id,
+            semester: 2,
+            shift: Shift.FIRST_SHIFT,
+            type: AttendanceType.THEORY,
+            date: dateObj,
+            status: AttendanceSessionStatus.FINALIZED,
+            remarks: `Theory Lecture #${dayIndex + 1} - Electrical Fundamentals`,
+          },
+        });
+
+        // For each student, mark PRESENT most days, ABSENT on specific days
+        for (let sIdx = 0; sIdx < sem2Students.length; sIdx++) {
+          // Students absent occasionally (e.g. day 3 and day 8 for student 0)
+          const isAbsent = (dayIndex === 3 || dayIndex === 8) && (sIdx % 2 === 0);
+          const status = isAbsent ? AttendanceStatus.ABSENT : AttendanceStatus.PRESENT;
+
+          await prisma.attendanceRecord.upsert({
+            where: {
+              sessionId_studentId: {
+                sessionId: theorySession.id,
+                studentId: sem2Students[sIdx].id,
+              },
+            },
+            update: { status, remarks: isAbsent ? 'Medical Leave / Unwell' : null },
+            create: {
+              sessionId: theorySession.id,
+              studentId: sem2Students[sIdx].id,
+              status,
+              remarks: isAbsent ? 'Medical Leave / Unwell' : null,
+            },
+          });
+        }
+      }
+
+      // 6.2 Practical / Lab Sessions (3 lab days)
+      const labDates = ['2024-10-09', '2024-10-16', '2024-10-22'];
+      for (let labIdx = 0; labIdx < labDates.length; labIdx++) {
+        const labDateObj = new Date(labDates[labIdx]);
+
+        const labSession = await prisma.attendanceSession.upsert({
+          where: {
+            departmentId_subjectId_semester_shift_date_type: {
+              departmentId: cstDept.id,
+              subjectId: subjectElectrical.id,
+              semester: 2,
+              shift: Shift.FIRST_SHIFT,
+              date: labDateObj,
+              type: AttendanceType.PRACTICAL,
+            },
+          },
+          update: {
+            status: AttendanceSessionStatus.FINALIZED,
+            remarks: `Lab Experiment #${labIdx + 1} - Breadboard & Circuit Testing`,
+          },
+          create: {
+            instituteId: kipi.id,
+            departmentId: cstDept.id,
+            teacherId: teacher1User.teacherProfile.id,
+            subjectId: subjectElectrical.id,
+            semester: 2,
+            shift: Shift.FIRST_SHIFT,
+            type: AttendanceType.PRACTICAL,
+            date: labDateObj,
+            status: AttendanceSessionStatus.FINALIZED,
+            remarks: `Lab Experiment #${labIdx + 1} - Breadboard & Circuit Testing`,
+          },
+        });
+
+        for (let sIdx = 0; sIdx < sem2Students.length; sIdx++) {
+          await prisma.attendanceRecord.upsert({
+            where: {
+              sessionId_studentId: {
+                sessionId: labSession.id,
+                studentId: sem2Students[sIdx].id,
+              },
+            },
+            update: { status: AttendanceStatus.PRESENT },
+            create: {
+              sessionId: labSession.id,
+              studentId: sem2Students[sIdx].id,
+              status: AttendanceStatus.PRESENT,
+            },
+          });
+        }
+      }
+
+      console.log(`✅ Seeded 15 Attendance Sessions (12 Theory + 3 Lab) with Present/Absent records for ${sem2Students.length} students`);
+    }
+  }
+
+  // ==========================================
+  // 7. Seed Exams & Marks for 4 Subjects
+  // ==========================================
+  console.log('📝 Seeding Exams & Student Marks for 4 Subjects (Electrical, Math, Physics, English)...');
+
+  const fourSubjects = [
+    { subject: subjectElectrical, name: 'Electrical Engineering Fundamental', code: '66621' },
+    { subject: subjectMath, name: 'Mathematics II', code: '65921' },
+    { subject: subjectPhysics, name: 'Physics II', code: '65922' },
+    { subject: subjectEnglish, name: 'English II', code: '65712' },
+  ].filter((s) => s.subject != null);
+
+  if (teacher1User?.teacherProfile && fourSubjects.length > 0) {
+    const sem2Students = await prisma.studentProfile.findMany({
+      where: {
+        instituteId: kipi.id,
+        departmentId: cstDept.id,
+        semester: 2,
+        shift: Shift.FIRST_SHIFT,
+        deletedAt: null,
+      },
+    });
+
+    if (sem2Students.length > 0) {
+      // Grade calculation helper
+      const calcGrade = (obtained: number) => {
+        if (obtained >= 80) return { grade: 'A+', gp: 4.0 };
+        if (obtained >= 75) return { grade: 'A', gp: 3.75 };
+        if (obtained >= 70) return { grade: 'A-', gp: 3.5 };
+        if (obtained >= 65) return { grade: 'B+', gp: 3.25 };
+        if (obtained >= 60) return { grade: 'B', gp: 3.0 };
+        if (obtained >= 55) return { grade: 'B-', gp: 2.75 };
+        if (obtained >= 50) return { grade: 'C+', gp: 2.5 };
+        if (obtained >= 45) return { grade: 'C', gp: 2.25 };
+        if (obtained >= 40) return { grade: 'D', gp: 2.0 };
+        return { grade: 'F', gp: 0.0 };
+      };
+
+      // Marks templates for the 4 subjects
+      const subjectMarksConfig = [
+        { examName: 'Mid Term Examination 2024', baseMarks: [88, 76, 71, 64] },
+        { examName: 'Mid Term Examination 2024', baseMarks: [92, 81, 75, 68] },
+        { examName: 'Mid Term Examination 2024', baseMarks: [78, 85, 72, 65] },
+        { examName: 'Mid Term Examination 2024', baseMarks: [74, 79, 68, 62] },
+      ];
+
+      for (let sIdx = 0; sIdx < fourSubjects.length; sIdx++) {
+        const item = fourSubjects[sIdx];
+        const config = subjectMarksConfig[sIdx];
+
+        const exam = await prisma.exam.upsert({
+          where: {
+            departmentId_subjectId_semester_shift_session_name: {
+              departmentId: cstDept.id,
+              subjectId: item.subject!.id,
+              semester: 2,
+              shift: Shift.FIRST_SHIFT,
+              session: '2024-25',
+              name: config.examName,
+            },
+          },
+          update: {
+            status: ResultPublicationStatus.PUBLISHED,
+            publishedAt: new Date('2024-10-25'),
+            totalMarks: 100,
+            passMarks: 40,
+          },
+          create: {
+            instituteId: kipi.id,
+            departmentId: cstDept.id,
+            teacherId: teacher1User.teacherProfile.id,
+            subjectId: item.subject!.id,
+            semester: 2,
+            shift: Shift.FIRST_SHIFT,
+            session: '2024-25',
+            name: config.examName,
+            examType: ExamType.MID_TERM,
+            totalMarks: 100,
+            passMarks: 40,
+            examDate: new Date('2024-10-15'),
+            status: ResultPublicationStatus.PUBLISHED,
+            publishedAt: new Date('2024-10-25'),
+            remarks: `${item.name} Official Mid Term Published Results`,
+          },
+        });
+
+        for (let stIdx = 0; stIdx < sem2Students.length; stIdx++) {
+          const obtained = config.baseMarks[stIdx % config.baseMarks.length];
+          const { grade, gp } = calcGrade(obtained);
+
+          await prisma.studentMark.upsert({
+            where: {
+              examId_studentId: {
+                examId: exam.id,
+                studentId: sem2Students[stIdx].id,
+              },
+            },
+            update: {
+              obtainedMarks: obtained,
+              totalMarks: 100,
+              percentage: obtained,
+              grade,
+              gradePoint: gp,
+              status: ResultPublicationStatus.PUBLISHED,
+              remarks: grade === 'A+' ? 'Excellent score' : 'Good progress',
+            },
+            create: {
+              examId: exam.id,
+              studentId: sem2Students[stIdx].id,
+              obtainedMarks: obtained,
+              totalMarks: 100,
+              percentage: obtained,
+              grade,
+              gradePoint: gp,
+              status: ResultPublicationStatus.PUBLISHED,
+              remarks: grade === 'A+' ? 'Excellent score' : 'Good progress',
+            },
+          });
+        }
+      }
+
+      // Also 1 DRAFT Exam for Electrical Fundamental so teacher can test publish workflow
+      if (subjectElectrical) {
+        const draftExam = await prisma.exam.upsert({
+          where: {
+            departmentId_subjectId_semester_shift_session_name: {
+              departmentId: cstDept.id,
+              subjectId: subjectElectrical.id,
+              semester: 2,
+              shift: Shift.FIRST_SHIFT,
+              session: '2024-25',
+              name: 'Class Test 1',
+            },
+          },
+          update: {
+            status: ResultPublicationStatus.DRAFT,
+            publishedAt: null,
+            totalMarks: 20,
+            passMarks: 8,
+          },
+          create: {
+            instituteId: kipi.id,
+            departmentId: cstDept.id,
+            teacherId: teacher1User.teacherProfile.id,
+            subjectId: subjectElectrical.id,
+            semester: 2,
+            shift: Shift.FIRST_SHIFT,
+            session: '2024-25',
+            name: 'Class Test 1',
+            examType: ExamType.CLASS_TEST,
+            totalMarks: 20,
+            passMarks: 8,
+            examDate: new Date('2024-10-22'),
+            status: ResultPublicationStatus.DRAFT,
+            remarks: 'Class Test 1 - Ongoing draft evaluation',
+          },
+        });
+
+        for (let stIdx = 0; stIdx < sem2Students.length; stIdx++) {
+          const obtained = 16 + (stIdx % 4);
+          await prisma.studentMark.upsert({
+            where: {
+              examId_studentId: {
+                examId: draftExam.id,
+                studentId: sem2Students[stIdx].id,
+              },
+            },
+            update: {
+              obtainedMarks: obtained,
+              totalMarks: 20,
+              percentage: Math.round((obtained / 20) * 100),
+              grade: 'A',
+              gradePoint: 3.75,
+              status: ResultPublicationStatus.DRAFT,
+              remarks: 'Draft mark entry',
+            },
+            create: {
+              examId: draftExam.id,
+              studentId: sem2Students[stIdx].id,
+              obtainedMarks: obtained,
+              totalMarks: 20,
+              percentage: Math.round((obtained / 20) * 100),
+              grade: 'A',
+              gradePoint: 3.75,
+              status: ResultPublicationStatus.DRAFT,
+              remarks: 'Draft mark entry',
+            },
+          });
+        }
+      }
+
+      console.log(`✅ Seeded 4 PUBLISHED Exams across 4 Subjects + 1 DRAFT Exam with complete marks for all students`);
+    }
+  }
+
   console.log('\n🎉 Seeding completed successfully!');
   console.log(`🔑 All seeded users have the password: ${defaultPassword}`);
   console.log('👨‍🏫 Teachers: teacher1@gmail.com to teacher5@gmail.com');
