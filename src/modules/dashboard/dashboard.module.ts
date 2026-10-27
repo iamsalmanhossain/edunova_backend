@@ -25,6 +25,12 @@ import { TeacherAttendanceService } from './teacher/attendance/teacher-attendanc
 import { StudentAttendanceController } from './student/attendance/student-attendance.controller.js';
 import { StudentAttendanceService } from './student/attendance/student-attendance.service.js';
 
+import { TeacherMarksController } from './teacher/marks/teacher-marks.controller.js';
+import { TeacherMarksService } from './teacher/marks/teacher-marks.service.js';
+
+import { StudentResultController } from './student/results/student-result.controller.js';
+import { StudentResultService } from './student/results/student-result.service.js';
+
 @Module({
   imports: [AuthModule, UserModule],
   controllers: [
@@ -36,6 +42,8 @@ import { StudentAttendanceService } from './student/attendance/student-attendanc
     AdminBootstrapController,
     TeacherAttendanceController,
     StudentAttendanceController,
+    TeacherMarksController,
+    StudentResultController,
   ],
   providers: [
     StudentDashboardService,
@@ -45,6 +53,8 @@ import { StudentAttendanceService } from './student/attendance/student-attendanc
     StudentManagementService,
     TeacherAttendanceService,
     StudentAttendanceService,
+    TeacherMarksService,
+    StudentResultService,
   ],
   exports: [
     StudentDashboardService,
@@ -54,6 +64,8 @@ import { StudentAttendanceService } from './student/attendance/student-attendanc
     StudentManagementService,
     TeacherAttendanceService,
     StudentAttendanceService,
+    TeacherMarksService,
+    StudentResultService,
   ],
 })
 export class DashboardModule {}
