@@ -11,6 +11,7 @@ model Subject {
 
   department Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
   attendanceSessions AttendanceSession[]
+  exams              Exam[]
 
   @@unique([departmentId, code])
   @@index([departmentId, semester])
