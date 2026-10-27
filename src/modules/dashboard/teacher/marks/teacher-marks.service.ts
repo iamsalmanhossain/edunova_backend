@@ -1,0 +1,1295 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
+import { ResultPublicationStatus } from '@prisma/client';
+import * as XLSX from 'xlsx';
+import { PrismaService } from '../../../../core/prisma/prisma.service.js';
+import { AuditService } from '../../../../core/audit/audit.service.js';
+import { CreateExamDto } from './dto/create-exam.dto.js';
+import { EnterMarksDto } from './dto/enter-marks.dto.js';
+import { UpdateMarkDto } from './dto/update-mark.dto.js';
+import { QueryExamsDto } from './dto/query-exams.dto.js';
+import { PublishResultDto } from './dto/publish-result.dto.js';
+import { ConfirmImportDto } from './dto/confirm-import.dto.js';
+import { calculateGrade } from './utils/grading.util.js';
+import {
+  generateClassResultExcel,
+  generateTemplate,
+} from './utils/excel-generator.util.js';
+import {
+  generateClassResultPdf,
+  generateStudentResultPdf,
+} from './utils/pdf-generator.util.js';
+
+@Injectable()
+export class TeacherMarksService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly auditService: AuditService,
+  ) {}
+
+  /**
+   * Derive authoritative teacher profile from server-side session/token
+   */
+  private async getAuthorizedTeacher(teacherUserId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: teacherUserId },
+      include: {
+        teacherProfile: {
+          include: {
+            institute: { select: { id: true, name: true, code: true } },
+            department: { select: { id: true, name: true, code: true } },
+          },
+        },
+      },
+    });
+
+    if (!user || user.role !== 'TEACHER' || user.deletedAt) {
+      throw new NotFoundException('Teacher account not found or has been deactivated');
+    }
+
+    if (!user.teacherProfile || user.teacherProfile.deletedAt) {
+      throw new NotFoundException('Teacher profile not found');
+    }
+
+    if (user.teacherProfile.approvalStatus !== 'APPROVED') {
+      throw new ForbiddenException(
+        'Teacher account is pending administrator approval. Marks access is restricted.',
+      );
+    }
+
+    if (!user.teacherProfile.departmentId || !user.teacherProfile.shift || !user.teacherProfile.department) {
+      throw new BadRequestException(
+        'Teacher profile has not been assigned to a department or shift',
+      );
+    }
+
+    return {
+      ...user,
+      teacherProfile: {
+        ...user.teacherProfile,
+        departmentId: user.teacherProfile.departmentId,
+        shift: user.teacherProfile.shift,
+        department: user.teacherProfile.department,
+      },
+    };
+  }
+
+  /**
+   * 1. Create an Exam / Assessment
+   */
+  async createExam(teacherUserId: string, dto: CreateExamDto) {
+    const teacherUser = await this.getAuthorizedTeacher(teacherUserId);
+    const teacherProfile = teacherUser.teacherProfile!;
+
+    // Validate subject belongs to teacher's department and semester
+    const subject = await this.prisma.subject.findFirst({
+      where: {
+        id: dto.subjectId,
+        departmentId: teacherProfile.departmentId,
+        semester: dto.semester,
+        deletedAt: null,
+      },
+    });
+
+    if (!subject) {
+      throw new BadRequestException(
+        `Subject not found or does not belong to your department (${teacherProfile.department.name}) and Semester ${dto.semester}`,
+      );
+    }
+
+    if (dto.passMarks != null && dto.passMarks > dto.totalMarks) {
+      throw new BadRequestException('Pass marks cannot exceed total marks');
+    }
+
+    // Check duplicate exam
+    const existing = await this.prisma.exam.findFirst({
+      where: {
+        departmentId: teacherProfile.departmentId,
+        subjectId: dto.subjectId,
+        semester: dto.semester,
+        shift: teacherProfile.shift,
+        session: dto.session,
+        name: dto.name.trim(),
+        deletedAt: null,
+      },
+    });
+
+    if (existing) {
+      throw new ConflictException(
+        `An assessment/exam named '${dto.name}' already exists for this subject, semester, shift, and session`,
+      );
+    }
+
+    const exam = await this.prisma.exam.create({
+      data: {
+        instituteId: teacherProfile.instituteId,
+        departmentId: teacherProfile.departmentId,
+        teacherId: teacherProfile.id,
+        subjectId: dto.subjectId,
+        semester: dto.semester,
+        shift: teacherProfile.shift,
+        session: dto.session.trim(),
+        name: dto.name.trim(),
+        examType: dto.examType,
+        totalMarks: dto.totalMarks,
+        passMarks: dto.passMarks ?? null,
+        examDate: dto.examDate ? new Date(dto.examDate) : null,
+        remarks: dto.remarks?.trim() || null,
+        status: ResultPublicationStatus.DRAFT,
+      },
+      include: {
+        subject: { select: { id: true, name: true, code: true } },
+        department: { select: { id: true, name: true, code: true } },
+      },
+    });
+
+    await this.auditService.logEvent({
+      action: 'EXAM_CREATED',
+      entityType: 'Exam',
+      entityId: exam.id,
+      actorId: teacherUserId,
+      metadata: {
+        examName: exam.name,
+        subjectId: exam.subjectId,
+        totalMarks: exam.totalMarks,
+      },
+    });
+
+    return {
+      message: 'Exam created successfully',
+      exam,
+    };
+  }
+
+  /**
+   * 2. List Exams for Teacher's Department & Shift
+   */
+  async getExams(teacherUserId: string, query: QueryExamsDto) {
+    const teacherUser = await this.getAuthorizedTeacher(teacherUserId);
+    const teacherProfile = teacherUser.teacherProfile!;
+
+    const where: Prisma.ExamWhereInput = {
+      instituteId: teacherProfile.instituteId,
+      departmentId: teacherProfile.departmentId,
+      shift: teacherProfile.shift,
+      deletedAt: null,
+      ...(query.semester && { semester: query.semester }),
+      ...(query.subjectId && { subjectId: query.subjectId }),
+      ...(query.session && { session: query.session }),
+      ...(query.status && { status: query.status }),
+    };
+
+    const page = query.page || 1;
+    const limit = query.limit || 20;
+    const skip = (page - 1) * limit;
+
+    const [total, exams] = await Promise.all([
+      this.prisma.exam.count({ where }),
+      this.prisma.exam.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          subject: { select: { id: true, name: true, code: true } },
+          teacher: {
+            include: {
+              user: { select: { id: true, name: true, email: true } },
+            },
+          },
+          _count: {
+            select: { marks: true },
+          },
+        },
+      }),
+    ]);
+
+    return {
+      data: exams.map((e) => ({
+        id: e.id,
+        name: e.name,
+        examType: e.examType,
+        semester: e.semester,
+        shift: e.shift,
+        session: e.session,
+        totalMarks: e.totalMarks,
+        passMarks: e.passMarks,
+        examDate: e.examDate,
+        status: e.status,
+        publishedAt: e.publishedAt,
+        remarks: e.remarks,
+        subject: e.subject,
+        teacher: {
+          id: e.teacher.id,
+          name: e.teacher.user.name,
+        },
+        enteredMarksCount: e._count.marks,
+        createdAt: e.createdAt,
+      })),
+      pagination: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
+  }
+
+  /**
+   * 3. Get Exam Details with Students (Preloaded for Marks Entry)
+   */
+  async getExamDetailsWithStudents(teacherUserId: string, examId: string) {
+    const teacherUser = await this.getAuthorizedTeacher(teacherUserId);
+    const teacherProfile = teacherUser.teacherProfile!;
+
+    const exam = await this.prisma.exam.findUnique({
+      where: { id: examId },
+      include: {
+        subject: { select: { id: true, name: true, code: true } },
+        department: { select: { id: true, name: true, code: true } },
+        institute: { select: { id: true, name: true, code: true } },
+        teacher: {
+          include: {
+            user: { select: { id: true, name: true, email: true } },
+          },
+        },
+      },
+    });
+
+    if (!exam || exam.deletedAt) {
+      throw new NotFoundException('Exam not found');
+    }
+
+    if (
+      exam.instituteId !== teacherProfile.instituteId ||
+      exam.departmentId !== teacherProfile.departmentId ||
+      exam.shift !== teacherProfile.shift
+    ) {
+      throw new ForbiddenException(
+        'You are not authorized to view or manage marks for this exam',
+      );
+    }
+
+    // Fetch all eligible students for this class
+    const students = await this.prisma.studentProfile.findMany({
+      where: {
+        instituteId: exam.instituteId,
+        departmentId: exam.departmentId,
+        semester: exam.semester,
+        shift: exam.shift,
+        session: exam.session,
+        deletedAt: null,
+      },
+      include: {
+        user: { select: { id: true, name: true, email: true } },
+      },
+      orderBy: [{ rollNo: 'asc' }, { createdAt: 'asc' }],
+    });
+
+    // Fetch existing marks
+    const existingMarks = await this.prisma.studentMark.findMany({
+      where: {
+        examId: exam.id,
+        deletedAt: null,
+      },
+    });
+
+    const marksMap = new Map<string, (typeof existingMarks)[0]>();
+    existingMarks.forEach((m) => marksMap.set(m.studentId, m));
+
+    const studentMarksList = students.map((s) => {
+      const mark = marksMap.get(s.id);
+      return {
+        studentId: s.id,
+        userId: s.userId,
+        name: s.user.name,
+        rollNo: s.rollNo,
+        registrationNo: s.registrationNo,
+        semester: s.semester,
+        shift: s.shift,
+        session: s.session,
+        marksEntry: mark
+          ? {
+              id: mark.id,
+              obtainedMarks: mark.obtainedMarks,
+              totalMarks: mark.totalMarks,
+              percentage: mark.percentage,
+              grade: mark.grade,
+              gradePoint: mark.gradePoint,
+              remarks: mark.remarks,
+              status: mark.status,
+              updatedAt: mark.updatedAt,
+            }
+          : null,
+      };
+    });
+
+    return {
+      exam: {
+        id: exam.id,
+        name: exam.name,
+        examType: exam.examType,
+        totalMarks: exam.totalMarks,
+        passMarks: exam.passMarks,
+        semester: exam.semester,
+        shift: exam.shift,
+        session: exam.session,
+        status: exam.status,
+        publishedAt: exam.publishedAt,
+        subject: exam.subject,
+        department: exam.department,
+        institute: exam.institute,
+      },
+      stats: {
+        totalEligibleStudents: students.length,
+        marksEnteredCount: existingMarks.length,
+        pendingMarksCount: Math.max(0, students.length - existingMarks.length),
+      },
+      students: studentMarksList,
+    };
+  }
+
+  /**
+   * 4. Save/Enter Marks (Single or Batch)
+   */
+  async enterMarks(teacherUserId: string, examId: string, dto: EnterMarksDto) {
+    const teacherUser = await this.getAuthorizedTeacher(teacherUserId);
+    const teacherProfile = teacherUser.teacherProfile!;
+
+    const exam = await this.prisma.exam.findUnique({
+      where: { id: examId },
+      include: {
+        subject: { select: { id: true, name: true, code: true } },
+      },
+    });
+
+    if (!exam || exam.deletedAt) {
+      throw new NotFoundException('Exam not found');
+    }
+
+    if (
+      exam.instituteId !== teacherProfile.instituteId ||
+      exam.departmentId !== teacherProfile.departmentId ||
+      exam.shift !== teacherProfile.shift
+    ) {
+      throw new ForbiddenException(
+        'You are not authorized to manage marks for this exam',
+      );
+    }
+
+    if (!dto.marks || dto.marks.length === 0) {
+      throw new BadRequestException('At least one student mark must be provided');
+    }
+
+    // Check for duplicate studentIds in payload
+    const studentIdSet = new Set<string>();
+    for (const item of dto.marks) {
+      if (studentIdSet.has(item.studentId)) {
+        throw new BadRequestException(
+          `Duplicate student ID ${item.studentId} found in submitted marks list`,
+        );
+      }
+      studentIdSet.add(item.studentId);
+    }
+
+    // Verify all students exist in the authorized scope
+    const validStudents = await this.prisma.studentProfile.findMany({
+      where: {
+        id: { in: Array.from(studentIdSet) },
+        instituteId: exam.instituteId,
+        departmentId: exam.departmentId,
+        semester: exam.semester,
+        shift: exam.shift,
+        deletedAt: null,
+      },
+      select: { id: true, rollNo: true },
+    });
+
+    const validStudentIdSet = new Set(validStudents.map((s) => s.id));
+    for (const item of dto.marks) {
+      if (!validStudentIdSet.has(item.studentId)) {
+        throw new BadRequestException(
+          `Student ${item.studentId} is not enrolled in this department, semester, and shift`,
+        );
+      }
+
+      if (item.obtainedMarks < 0) {
+        throw new BadRequestException(
+          `Obtained marks cannot be negative for student ${item.studentId}`,
+        );
+      }
+
+      if (item.obtainedMarks > exam.totalMarks) {
+        throw new BadRequestException(
+          `Obtained marks (${item.obtainedMarks}) cannot exceed exam total marks (${exam.totalMarks})`,
+        );
+      }
+    }
+
+    // Save marks within a transaction
+    const publicationStatus = dto.publishImmediately
+      ? ResultPublicationStatus.PUBLISHED
+      : exam.status;
+
+    await this.prisma.$transaction(async (tx) => {
+      for (const item of dto.marks) {
+        const gradeCalc = calculateGrade(
+          item.obtainedMarks,
+          exam.totalMarks,
+          exam.passMarks,
+        );
+
+        await tx.studentMark.upsert({
+          where: {
+            examId_studentId: {
+              examId: exam.id,
+              studentId: item.studentId,
+            },
+          },
+          create: {
+            examId: exam.id,
+            studentId: item.studentId,
+            obtainedMarks: item.obtainedMarks,
+            totalMarks: exam.totalMarks,
+            percentage: gradeCalc.percentage,
+            grade: gradeCalc.grade,
+            gradePoint: gradeCalc.gradePoint,
+            remarks: item.remarks?.trim() || null,
+            status: publicationStatus,
+          },
+          update: {
+            obtainedMarks: item.obtainedMarks,
+            totalMarks: exam.totalMarks,
+            percentage: gradeCalc.percentage,
+            grade: gradeCalc.grade,
+            gradePoint: gradeCalc.gradePoint,
+            remarks: item.remarks?.trim() || null,
+            status: publicationStatus,
+            deletedAt: null,
+          },
+        });
+      }
+
+      if (dto.publishImmediately && exam.status !== ResultPublicationStatus.PUBLISHED) {
+        await tx.exam.update({
+          where: { id: exam.id },
+          data: {
+            status: ResultPublicationStatus.PUBLISHED,
+            publishedAt: new Date(),
+          },
+        });
+      }
+    });
+
+    await this.auditService.logEvent({
+      action: 'MARKS_SAVED',
+      entityType: 'StudentMark',
+      entityId: exam.id,
+      actorId: teacherUserId,
+      metadata: {
+        examId: exam.id,
+        count: dto.marks.length,
+        publishImmediately: dto.publishImmediately,
+      },
+    });
+
+    return {
+      message: `Successfully saved marks for ${dto.marks.length} students`,
+      examId: exam.id,
+      savedCount: dto.marks.length,
+      status: publicationStatus,
+    };
+  }
+
+  /**
+   * 5. Update a Single Student Mark
+   */
+  async updateSingleMark(
+    teacherUserId: string,
+    examId: string,
+    studentId: string,
+    dto: UpdateMarkDto,
+  ) {
+    const teacherUser = await this.getAuthorizedTeacher(teacherUserId);
+    const teacherProfile = teacherUser.teacherProfile!;
+
+    const exam = await this.prisma.exam.findUnique({
+      where: { id: examId },
+    });
+
+    if (!exam || exam.deletedAt) {
+      throw new NotFoundException('Exam not found');
+    }
+
+    if (
+      exam.instituteId !== teacherProfile.instituteId ||
+      exam.departmentId !== teacherProfile.departmentId ||
+      exam.shift !== teacherProfile.shift
+    ) {
+      throw new ForbiddenException(
+        'You are not authorized to edit marks for this exam',
+      );
+    }
+
+    if (dto.obtainedMarks > exam.totalMarks) {
+      throw new BadRequestException(
+        `Obtained marks (${dto.obtainedMarks}) cannot exceed total marks (${exam.totalMarks})`,
+      );
+    }
+
+    const mark = await this.prisma.studentMark.findUnique({
+      where: {
+        examId_studentId: {
+          examId,
+          studentId,
+        },
+      },
+    });
+
+    if (!mark || mark.deletedAt) {
+      throw new NotFoundException('Marks record for this student does not exist');
+    }
+
+    const gradeCalc = calculateGrade(
+      dto.obtainedMarks,
+      exam.totalMarks,
+      exam.passMarks,
+    );
+
+    const updated = await this.prisma.studentMark.update({
+      where: { id: mark.id },
+      data: {
+        obtainedMarks: dto.obtainedMarks,
+        percentage: gradeCalc.percentage,
+        grade: gradeCalc.grade,
+        gradePoint: gradeCalc.gradePoint,
+        remarks: dto.remarks !== undefined ? dto.remarks?.trim() || null : mark.remarks,
+      },
+    });
+
+    await this.auditService.logEvent({
+      action: 'MARK_UPDATED',
+      entityType: 'StudentMark',
+      entityId: updated.id,
+      actorId: teacherUserId,
+      metadata: {
+        examId,
+        studentId,
+        oldMarks: mark.obtainedMarks,
+        newMarks: updated.obtainedMarks,
+      },
+    });
+
+    return {
+      message: 'Student mark updated successfully',
+      mark: updated,
+    };
+  }
+
+  /**
+   * 6. Publish or Unpublish Result
+   */
+  async updatePublicationStatus(
+    teacherUserId: string,
+    examId: string,
+    dto: PublishResultDto,
+  ) {
+    const teacherUser = await this.getAuthorizedTeacher(teacherUserId);
+    const teacherProfile = teacherUser.teacherProfile!;
+
+    const exam = await this.prisma.exam.findUnique({
+      where: { id: examId },
+    });
+
+    if (!exam || exam.deletedAt) {
+      throw new NotFoundException('Exam not found');
+    }
+
+    if (
+      exam.instituteId !== teacherProfile.instituteId ||
+      exam.departmentId !== teacherProfile.departmentId ||
+      exam.shift !== teacherProfile.shift
+    ) {
+      throw new ForbiddenException(
+        'You are not authorized to publish results for this exam',
+      );
+    }
+
+    const publishedAt =
+      dto.status === ResultPublicationStatus.PUBLISHED ? new Date() : null;
+
+    await this.prisma.$transaction([
+      this.prisma.exam.update({
+        where: { id: exam.id },
+        data: {
+          status: dto.status,
+          publishedAt,
+        },
+      }),
+      this.prisma.studentMark.updateMany({
+        where: { examId: exam.id, deletedAt: null },
+        data: { status: dto.status },
+      }),
+    ]);
+
+    await this.auditService.logEvent({
+      action: dto.status === ResultPublicationStatus.PUBLISHED ? 'RESULT_PUBLISHED' : 'RESULT_UNPUBLISHED',
+      entityType: 'Exam',
+      entityId: exam.id,
+      actorId: teacherUserId,
+      metadata: {
+        examId: exam.id,
+        newStatus: dto.status,
+      },
+    });
+
+    return {
+      message: `Result successfully marked as ${dto.status}`,
+      status: dto.status,
+      publishedAt,
+    };
+  }
+
+  /**
+   * 7. Download Import Template (Excel or CSV)
+   */
+  async getImportTemplate(
+    teacherUserId: string,
+    examId: string,
+    format: 'xlsx' | 'csv' = 'xlsx',
+  ): Promise<{ buffer: Buffer; fileName: string; mimeType: string }> {
+    const teacherUser = await this.getAuthorizedTeacher(teacherUserId);
+    const teacherProfile = teacherUser.teacherProfile!;
+
+    const exam = await this.prisma.exam.findUnique({
+      where: { id: examId },
+      include: {
+        subject: { select: { code: true } },
+      },
+    });
+
+    if (!exam || exam.deletedAt) {
+      throw new NotFoundException('Exam not found');
+    }
+
+    if (
+      exam.instituteId !== teacherProfile.instituteId ||
+      exam.departmentId !== teacherProfile.departmentId ||
+      exam.shift !== teacherProfile.shift
+    ) {
+      throw new ForbiddenException('Not authorized for this exam');
+    }
+
+    const students = await this.prisma.studentProfile.findMany({
+      where: {
+        instituteId: exam.instituteId,
+        departmentId: exam.departmentId,
+        semester: exam.semester,
+        shift: exam.shift,
+        session: exam.session,
+        deletedAt: null,
+      },
+      include: {
+        user: { select: { name: true } },
+      },
+      orderBy: [{ rollNo: 'asc' }, { createdAt: 'asc' }],
+    });
+
+    const studentRows = students.map((s) => ({
+      rollNo: s.rollNo || '',
+      name: s.user.name,
+      studentId: s.id,
+    }));
+
+    const buffer = generateTemplate(studentRows, exam.totalMarks, format);
+    const extension = format === 'csv' ? 'csv' : 'xlsx';
+    const mimeType =
+      format === 'csv'
+        ? 'text/csv'
+        : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    const fileName = `Marks_Template_${exam.subject.code}_Sem${exam.semester}_${exam.session}.${extension}`;
+
+    return { buffer, fileName, mimeType };
+  }
+
+  /**
+   * 8. Bulk Import Preview & Validation
+   */
+  async previewImport(
+    teacherUserId: string,
+    examId: string,
+    fileBuffer: Buffer,
+  ) {
+    const teacherUser = await this.getAuthorizedTeacher(teacherUserId);
+    const teacherProfile = teacherUser.teacherProfile!;
+
+    const exam = await this.prisma.exam.findUnique({
+      where: { id: examId },
+    });
+
+    if (!exam || exam.deletedAt) {
+      throw new NotFoundException('Exam not found');
+    }
+
+    if (
+      exam.instituteId !== teacherProfile.instituteId ||
+      exam.departmentId !== teacherProfile.departmentId ||
+      exam.shift !== teacherProfile.shift
+    ) {
+      throw new ForbiddenException('Not authorized for this exam');
+    }
+
+    // Load authorized students for matching
+    const eligibleStudents = await this.prisma.studentProfile.findMany({
+      where: {
+        instituteId: exam.instituteId,
+        departmentId: exam.departmentId,
+        semester: exam.semester,
+        shift: exam.shift,
+        session: exam.session,
+        deletedAt: null,
+      },
+      include: {
+        user: { select: { name: true } },
+      },
+    });
+
+    const studentById = new Map<string, (typeof eligibleStudents)[0]>();
+    const studentByRoll = new Map<string, (typeof eligibleStudents)[0]>();
+
+    eligibleStudents.forEach((s) => {
+      studentById.set(s.id, s);
+      if (s.rollNo) {
+        studentByRoll.set(s.rollNo.trim(), s);
+      }
+    });
+
+    // Check existing marks in DB
+    const existingMarks = await this.prisma.studentMark.findMany({
+      where: { examId: exam.id, deletedAt: null },
+      select: { studentId: true, obtainedMarks: true },
+    });
+    const existingMarksMap = new Map<string, number>();
+    existingMarks.forEach((m) => existingMarksMap.set(m.studentId, m.obtainedMarks));
+
+    // Parse spreadsheet
+    let workbook: XLSX.WorkBook;
+    try {
+      workbook = XLSX.read(fileBuffer, { type: 'buffer' });
+    } catch {
+      throw new BadRequestException('Could not read uploaded file. Please upload a valid CSV or XLSX file.');
+    }
+
+    const firstSheetName = workbook.SheetNames[0];
+    if (!firstSheetName) {
+      throw new BadRequestException('The uploaded file does not contain any sheets');
+    }
+
+    const sheet = workbook.Sheets[firstSheetName];
+    const rawRows: any[] = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+
+    if (rawRows.length === 0) {
+      throw new BadRequestException('The uploaded file is empty');
+    }
+
+    const validRows: any[] = [];
+    const invalidRows: any[] = [];
+    const duplicateRows: any[] = [];
+    const seenStudentIds = new Set<string>();
+
+    rawRows.forEach((row, index) => {
+      const rowNumber = index + 2; // Accounting for 1-based index + header row
+
+      // Find roll, studentId, marks regardless of key casing
+      const keys = Object.keys(row);
+      const rollKey = keys.find((k) => /roll/i.test(k));
+      const idKey = keys.find((k) => /student\s*id/i.test(k));
+      const marksKey = keys.find((k) => /obtained/i.test(k) || /^marks$/i.test(k));
+      const remarksKey = keys.find((k) => /remark/i.test(k));
+
+      const rawRoll = rollKey ? String(row[rollKey]).trim() : '';
+      const rawId = idKey ? String(row[idKey]).trim() : '';
+      const rawMarks = marksKey ? row[marksKey] : '';
+      const remarks = remarksKey ? String(row[remarksKey]).trim() : '';
+
+      // Match student by ID or by Roll No
+      let matchedStudent: (typeof eligibleStudents)[0] | undefined;
+      if (rawId && studentById.has(rawId)) {
+        matchedStudent = studentById.get(rawId);
+      } else if (rawRoll && studentByRoll.has(rawRoll)) {
+        matchedStudent = studentByRoll.get(rawRoll);
+      }
+
+      if (!matchedStudent) {
+        invalidRows.push({
+          rowNumber,
+          rollNo: rawRoll,
+          studentId: rawId,
+          error: `Student with Roll "${rawRoll}" or ID "${rawId}" not found in this class`,
+        });
+        return;
+      }
+
+      // Check duplicates in file
+      if (seenStudentIds.has(matchedStudent.id)) {
+        duplicateRows.push({
+          rowNumber,
+          studentId: matchedStudent.id,
+          rollNo: matchedStudent.rollNo,
+          studentName: matchedStudent.user.name,
+          error: 'Duplicate student entry in the uploaded file',
+        });
+        return;
+      }
+      seenStudentIds.add(matchedStudent.id);
+
+      // Validate marks
+      const obtainedMarks = Number(rawMarks);
+      if (rawMarks === '' || isNaN(obtainedMarks)) {
+        invalidRows.push({
+          rowNumber,
+          studentId: matchedStudent.id,
+          rollNo: matchedStudent.rollNo,
+          studentName: matchedStudent.user.name,
+          error: 'Obtained marks value is missing or not a valid number',
+        });
+        return;
+      }
+
+      if (obtainedMarks < 0) {
+        invalidRows.push({
+          rowNumber,
+          studentId: matchedStudent.id,
+          rollNo: matchedStudent.rollNo,
+          studentName: matchedStudent.user.name,
+          error: `Obtained marks (${obtainedMarks}) cannot be negative`,
+        });
+        return;
+      }
+
+      if (obtainedMarks > exam.totalMarks) {
+        invalidRows.push({
+          rowNumber,
+          studentId: matchedStudent.id,
+          rollNo: matchedStudent.rollNo,
+          studentName: matchedStudent.user.name,
+          error: `Obtained marks (${obtainedMarks}) cannot exceed exam total marks (${exam.totalMarks})`,
+        });
+        return;
+      }
+
+      const isExisting = existingMarksMap.has(matchedStudent.id);
+      const gradeCalc = calculateGrade(obtainedMarks, exam.totalMarks, exam.passMarks);
+
+      validRows.push({
+        rowNumber,
+        studentId: matchedStudent.id,
+        rollNo: matchedStudent.rollNo,
+        studentName: matchedStudent.user.name,
+        obtainedMarks,
+        totalMarks: exam.totalMarks,
+        percentage: gradeCalc.percentage,
+        grade: gradeCalc.grade,
+        gradePoint: gradeCalc.gradePoint,
+        remarks,
+        isExisting,
+        previousMarks: isExisting ? existingMarksMap.get(matchedStudent.id) : null,
+      });
+    });
+
+    return {
+      examId: exam.id,
+      examName: exam.name,
+      totalMarks: exam.totalMarks,
+      summary: {
+        totalRowsParsed: rawRows.length,
+        validCount: validRows.length,
+        invalidCount: invalidRows.length,
+        duplicateCount: duplicateRows.length,
+        existingCount: validRows.filter((r) => r.isExisting).length,
+      },
+      validRows,
+      invalidRows,
+      duplicateRows,
+    };
+  }
+
+  /**
+   * 9. Confirm Bulk Import and Save Records
+   */
+  async confirmImport(
+    teacherUserId: string,
+    examId: string,
+    dto: ConfirmImportDto,
+  ) {
+    const teacherUser = await this.getAuthorizedTeacher(teacherUserId);
+    const teacherProfile = teacherUser.teacherProfile!;
+
+    const exam = await this.prisma.exam.findUnique({
+      where: { id: examId },
+    });
+
+    if (!exam || exam.deletedAt) {
+      throw new NotFoundException('Exam not found');
+    }
+
+    if (
+      exam.instituteId !== teacherProfile.instituteId ||
+      exam.departmentId !== teacherProfile.departmentId ||
+      exam.shift !== teacherProfile.shift
+    ) {
+      throw new ForbiddenException('Not authorized for this exam');
+    }
+
+    if (!dto.records || dto.records.length === 0) {
+      throw new BadRequestException('No records provided for import');
+    }
+
+    const studentIds = dto.records.map((r) => r.studentId);
+    const existingMarks = await this.prisma.studentMark.findMany({
+      where: { examId: exam.id, studentId: { in: studentIds }, deletedAt: null },
+      select: { studentId: true },
+    });
+    const existingStudentIdSet = new Set(existingMarks.map((m) => m.studentId));
+
+    let importedCount = 0;
+    let updatedCount = 0;
+    let skippedCount = 0;
+
+    await this.prisma.$transaction(async (tx) => {
+      for (const rec of dto.records) {
+        if (rec.obtainedMarks < 0 || rec.obtainedMarks > exam.totalMarks) {
+          skippedCount++;
+          continue;
+        }
+
+        const isExisting = existingStudentIdSet.has(rec.studentId);
+        if (isExisting && !dto.updateExisting) {
+          skippedCount++;
+          continue;
+        }
+
+        const gradeCalc = calculateGrade(rec.obtainedMarks, exam.totalMarks, exam.passMarks);
+
+        await tx.studentMark.upsert({
+          where: {
+            examId_studentId: {
+              examId: exam.id,
+              studentId: rec.studentId,
+            },
+          },
+          create: {
+            examId: exam.id,
+            studentId: rec.studentId,
+            obtainedMarks: rec.obtainedMarks,
+            totalMarks: exam.totalMarks,
+            percentage: gradeCalc.percentage,
+            grade: gradeCalc.grade,
+            gradePoint: gradeCalc.gradePoint,
+            remarks: rec.remarks?.trim() || null,
+            status: exam.status,
+          },
+          update: {
+            obtainedMarks: rec.obtainedMarks,
+            totalMarks: exam.totalMarks,
+            percentage: gradeCalc.percentage,
+            grade: gradeCalc.grade,
+            gradePoint: gradeCalc.gradePoint,
+            remarks: rec.remarks?.trim() || null,
+            status: exam.status,
+            deletedAt: null,
+          },
+        });
+
+        if (isExisting) {
+          updatedCount++;
+        } else {
+          importedCount++;
+        }
+      }
+    });
+
+    await this.auditService.logEvent({
+      action: 'BULK_MARKS_IMPORTED',
+      entityType: 'StudentMark',
+      entityId: exam.id,
+      actorId: teacherUserId,
+      metadata: {
+        examId: exam.id,
+        importedCount,
+        updatedCount,
+        skippedCount,
+      },
+    });
+
+    return {
+      message: `Successfully processed import: ${importedCount} created, ${updatedCount} updated, ${skippedCount} skipped`,
+      summary: {
+        importedCount,
+        updatedCount,
+        skippedCount,
+        totalProcessed: importedCount + updatedCount,
+      },
+    };
+  }
+
+  /**
+   * 10. Download Class Result PDF
+   */
+  async downloadClassResultPdf(teacherUserId: string, examId: string): Promise<Buffer> {
+    const teacherUser = await this.getAuthorizedTeacher(teacherUserId);
+    const teacherProfile = teacherUser.teacherProfile!;
+
+    const exam = await this.prisma.exam.findUnique({
+      where: { id: examId },
+      include: {
+        institute: true,
+        department: true,
+        subject: true,
+        teacher: {
+          include: { user: { select: { name: true } } },
+        },
+      },
+    });
+
+    if (!exam || exam.deletedAt) {
+      throw new NotFoundException('Exam not found');
+    }
+
+    if (
+      exam.instituteId !== teacherProfile.instituteId ||
+      exam.departmentId !== teacherProfile.departmentId ||
+      exam.shift !== teacherProfile.shift
+    ) {
+      throw new ForbiddenException('Not authorized for this exam');
+    }
+
+    const students = await this.prisma.studentProfile.findMany({
+      where: {
+        instituteId: exam.instituteId,
+        departmentId: exam.departmentId,
+        semester: exam.semester,
+        shift: exam.shift,
+        session: exam.session,
+        deletedAt: null,
+      },
+      include: {
+        user: { select: { name: true } },
+      },
+      orderBy: [{ rollNo: 'asc' }, { createdAt: 'asc' }],
+    });
+
+    const marks = await this.prisma.studentMark.findMany({
+      where: { examId: exam.id, deletedAt: null },
+    });
+    const marksMap = new Map(marks.map((m) => [m.studentId, m]));
+
+    const records = students.map((s, index) => {
+      const m = marksMap.get(s.id);
+      return {
+        sl: index + 1,
+        rollNo: s.rollNo || '-',
+        studentName: s.user.name,
+        obtainedMarks: m ? m.obtainedMarks : null,
+        percentage: m ? m.percentage : null,
+        grade: m ? m.grade : null,
+        gradePoint: m ? m.gradePoint : null,
+        status: m ? m.status : 'NOT_ENTERED',
+      };
+    });
+
+    return generateClassResultPdf({
+      instituteName: exam.institute.name,
+      departmentName: exam.department.name,
+      semester: exam.semester,
+      shift: exam.shift,
+      session: exam.session,
+      examName: exam.name,
+      examType: exam.examType,
+      subjectName: exam.subject.name,
+      subjectCode: exam.subject.code,
+      totalMarks: exam.totalMarks,
+      passMarks: exam.passMarks,
+      status: exam.status,
+      teacherName: exam.teacher.user.name,
+      records,
+    });
+  }
+
+  /**
+   * 11. Download Individual Student Result PDF
+   */
+  async downloadStudentResultPdf(
+    teacherUserId: string,
+    examId: string,
+    studentId: string,
+  ): Promise<Buffer> {
+    const teacherUser = await this.getAuthorizedTeacher(teacherUserId);
+    const teacherProfile = teacherUser.teacherProfile!;
+
+    const exam = await this.prisma.exam.findUnique({
+      where: { id: examId },
+      include: {
+        institute: true,
+        department: true,
+        subject: true,
+        teacher: {
+          include: { user: { select: { name: true } } },
+        },
+      },
+    });
+
+    if (!exam || exam.deletedAt) {
+      throw new NotFoundException('Exam not found');
+    }
+
+    if (
+      exam.instituteId !== teacherProfile.instituteId ||
+      exam.departmentId !== teacherProfile.departmentId ||
+      exam.shift !== teacherProfile.shift
+    ) {
+      throw new ForbiddenException('Not authorized for this exam');
+    }
+
+    const student = await this.prisma.studentProfile.findUnique({
+      where: { id: studentId },
+      include: { user: { select: { name: true } } },
+    });
+
+    if (!student || student.deletedAt) {
+      throw new NotFoundException('Student profile not found');
+    }
+
+    const mark = await this.prisma.studentMark.findUnique({
+      where: {
+        examId_studentId: {
+          examId: exam.id,
+          studentId: student.id,
+        },
+      },
+    });
+
+    if (!mark || mark.deletedAt) {
+      throw new NotFoundException('No marks entered for this student yet');
+    }
+
+    return generateStudentResultPdf({
+      instituteName: exam.institute.name,
+      studentName: student.user.name,
+      rollNo: student.rollNo || '-',
+      registrationNo: student.registrationNo || undefined,
+      departmentName: exam.department.name,
+      semester: exam.semester,
+      shift: exam.shift,
+      session: exam.session,
+      examName: exam.name,
+      examType: exam.examType,
+      subjectName: exam.subject.name,
+      subjectCode: exam.subject.code,
+      totalMarks: exam.totalMarks,
+      obtainedMarks: mark.obtainedMarks,
+      percentage: mark.percentage,
+      grade: mark.grade || '-',
+      gradePoint: mark.gradePoint ?? 0,
+      remarks: mark.remarks || undefined,
+      status: mark.status,
+      publishedAt: exam.publishedAt,
+      teacherName: exam.teacher.user.name,
+    });
+  }
+
+  /**
+   * 12. Download Class Result Excel Sheet (.xlsx)
+   */
+  async downloadClassResultExcel(
+    teacherUserId: string,
+    examId: string,
+  ): Promise<{ buffer: Buffer; fileName: string }> {
+    const teacherUser = await this.getAuthorizedTeacher(teacherUserId);
+    const teacherProfile = teacherUser.teacherProfile!;
+
+    const exam = await this.prisma.exam.findUnique({
+      where: { id: examId },
+      include: {
+        institute: true,
+        department: true,
+        subject: true,
+      },
+    });
+
+    if (!exam || exam.deletedAt) {
+      throw new NotFoundException('Exam not found');
+    }
+
+    if (
+      exam.instituteId !== teacherProfile.instituteId ||
+      exam.departmentId !== teacherProfile.departmentId ||
+      exam.shift !== teacherProfile.shift
+    ) {
+      throw new ForbiddenException('Not authorized for this exam');
+    }
+
+    const students = await this.prisma.studentProfile.findMany({
+      where: {
+        instituteId: exam.instituteId,
+        departmentId: exam.departmentId,
+        semester: exam.semester,
+        shift: exam.shift,
+        session: exam.session,
+        deletedAt: null,
+      },
+      include: {
+        user: { select: { name: true } },
+      },
+      orderBy: [{ rollNo: 'asc' }, { createdAt: 'asc' }],
+    });
+
+    const marks = await this.prisma.studentMark.findMany({
+      where: { examId: exam.id, deletedAt: null },
+    });
+    const marksMap = new Map(marks.map((m) => [m.studentId, m]));
+
+    const records = students.map((s) => {
+      const m = marksMap.get(s.id);
+      return {
+        rollNo: s.rollNo || 'N/A',
+        studentName: s.user.name,
+        studentId: s.id,
+        obtainedMarks: m ? m.obtainedMarks : null,
+        totalMarks: exam.totalMarks,
+        percentage: m ? m.percentage : null,
+        grade: m ? m.grade : null,
+        gradePoint: m ? m.gradePoint : null,
+        remarks: m ? m.remarks : null,
+        status: m ? m.status : 'NOT_ENTERED',
+      };
+    });
+
+    const buffer = generateClassResultExcel(
+      {
+        examName: exam.name,
+        examType: exam.examType,
+        subjectName: exam.subject.name,
+        subjectCode: exam.subject.code,
+        departmentName: exam.department.name,
+        semester: exam.semester,
+        shift: exam.shift,
+        session: exam.session,
+        totalMarks: exam.totalMarks,
+        passMarks: exam.passMarks,
+        instituteName: exam.institute.name,
+        status: exam.status,
+      },
+      records,
+    );
+
+    const fileName = `Result_${exam.subject.code}_Sem${exam.semester}_${exam.session}.xlsx`;
+    return { buffer, fileName };
+  }
+}
