@@ -1,0 +1,249 @@
+import {
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { ResultPublicationStatus } from '@prisma/client';
+import { PrismaService } from '../../../../core/prisma/prisma.service.js';
+import { QueryStudentResultsDto } from './dto/query-student-results.dto.js';
+import { generateStudentResultPdf } from '../../teacher/marks/utils/pdf-generator.util.js';
+
+@Injectable()
+export class StudentResultService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  /**
+   * Derive verified student profile from authenticated user session
+   */
+  private async getAuthorizedStudent(studentUserId: string) {
+    const student = await this.prisma.studentProfile.findUnique({
+      where: { userId: studentUserId },
+      include: {
+        user: { select: { id: true, name: true, email: true } },
+        institute: { select: { id: true, name: true, address: true } },
+        department: { select: { id: true, name: true, code: true } },
+      },
+    });
+
+    if (!student || student.deletedAt) {
+      throw new NotFoundException('Student profile not found');
+    }
+
+    return student;
+  }
+
+  /**
+   * 1. View My Published Results
+   * Strictly filters by student's own ID and only PUBLISHED status.
+   */
+  async getMyResults(studentUserId: string, query: QueryStudentResultsDto) {
+    const student = await this.getAuthorizedStudent(studentUserId);
+
+    const marks = await this.prisma.studentMark.findMany({
+      where: {
+        studentId: student.id,
+        status: ResultPublicationStatus.PUBLISHED,
+        deletedAt: null,
+        exam: {
+          deletedAt: null,
+          status: ResultPublicationStatus.PUBLISHED,
+          ...(query.semester && { semester: query.semester }),
+          ...(query.session && { session: query.session }),
+          ...(query.examType && { examType: query.examType }),
+        },
+      },
+      include: {
+        exam: {
+          include: {
+            subject: { select: { id: true, name: true, code: true } },
+            teacher: {
+              include: {
+                user: { select: { name: true } },
+              },
+            },
+          },
+        },
+      },
+      orderBy: { exam: { createdAt: 'desc' } },
+    });
+
+    if (marks.length === 0) {
+      return {
+        message: 'No published results available at this time',
+        student: {
+          name: student.user.name,
+          rollNo: student.rollNo,
+          department: student.department?.name,
+          semester: student.semester,
+          shift: student.shift,
+          session: student.session,
+        },
+        stats: null,
+        results: [],
+      };
+    }
+
+    // Calculate overall GPA
+    const totalPoints = marks.reduce((sum, m) => sum + (m.gradePoint ?? 0), 0);
+    const gpa = Math.round((totalPoints / marks.length) * 100) / 100;
+    const passedCount = marks.filter((m) => m.grade !== 'F').length;
+    const failedCount = marks.length - passedCount;
+
+    return {
+      message: 'Published results retrieved successfully',
+      student: {
+        id: student.id,
+        name: student.user.name,
+        rollNo: student.rollNo,
+        registrationNo: student.registrationNo,
+        department: student.department?.name,
+        semester: student.semester,
+        shift: student.shift,
+        session: student.session,
+      },
+      stats: {
+        totalSubjects: marks.length,
+        passedCount,
+        failedCount,
+        gpa,
+      },
+      results: marks.map((m) => ({
+        markId: m.id,
+        examId: m.exam.id,
+        examName: m.exam.name,
+        examType: m.exam.examType,
+        subject: m.exam.subject,
+        semester: m.exam.semester,
+        shift: m.exam.shift,
+        session: m.exam.session,
+        totalMarks: m.totalMarks,
+        obtainedMarks: m.obtainedMarks,
+        percentage: m.percentage,
+        grade: m.grade,
+        gradePoint: m.gradePoint,
+        remarks: m.remarks,
+        publishedAt: m.exam.publishedAt,
+        teacherName: m.exam.teacher.user.name,
+      })),
+    };
+  }
+
+  /**
+   * 2. View Individual Result Details
+   */
+  async getMyResultDetails(studentUserId: string, examId: string) {
+    const student = await this.getAuthorizedStudent(studentUserId);
+
+    const mark = await this.prisma.studentMark.findFirst({
+      where: {
+        examId,
+        studentId: student.id,
+        status: ResultPublicationStatus.PUBLISHED,
+        deletedAt: null,
+        exam: {
+          status: ResultPublicationStatus.PUBLISHED,
+          deletedAt: null,
+        },
+      },
+      include: {
+        exam: {
+          include: {
+            subject: { select: { id: true, name: true, code: true } },
+            department: { select: { id: true, name: true } },
+            teacher: {
+              include: { user: { select: { name: true } } },
+            },
+          },
+        },
+      },
+    });
+
+    if (!mark) {
+      throw new NotFoundException(
+        'Result record not found or has not been published yet',
+      );
+    }
+
+    return {
+      markId: mark.id,
+      examId: mark.exam.id,
+      examName: mark.exam.name,
+      examType: mark.exam.examType,
+      subject: mark.exam.subject,
+      department: mark.exam.department,
+      semester: mark.exam.semester,
+      shift: mark.exam.shift,
+      session: mark.exam.session,
+      totalMarks: mark.totalMarks,
+      obtainedMarks: mark.obtainedMarks,
+      percentage: mark.percentage,
+      grade: mark.grade,
+      gradePoint: mark.gradePoint,
+      remarks: mark.remarks,
+      publishedAt: mark.exam.publishedAt,
+      teacherName: mark.exam.teacher.user.name,
+    };
+  }
+
+  /**
+   * 3. Download Student's Own Published Result PDF
+   */
+  async downloadMyResultPdf(studentUserId: string, examId: string): Promise<Buffer> {
+    const student = await this.getAuthorizedStudent(studentUserId);
+
+    const mark = await this.prisma.studentMark.findFirst({
+      where: {
+        examId,
+        studentId: student.id,
+        status: ResultPublicationStatus.PUBLISHED,
+        deletedAt: null,
+        exam: {
+          status: ResultPublicationStatus.PUBLISHED,
+          deletedAt: null,
+        },
+      },
+      include: {
+        exam: {
+          include: {
+            subject: { select: { id: true, name: true, code: true } },
+            department: { select: { id: true, name: true } },
+            institute: { select: { id: true, name: true, address: true } },
+            teacher: {
+              include: { user: { select: { name: true } } },
+            },
+          },
+        },
+      },
+    });
+
+    if (!mark) {
+      throw new NotFoundException(
+        'Result record not found or has not been published yet',
+      );
+    }
+
+    return generateStudentResultPdf({
+      instituteName: mark.exam.institute.name,
+      instituteAddress: mark.exam.institute.address || undefined,
+      studentName: student.user.name,
+      rollNo: student.rollNo || '-',
+      registrationNo: student.registrationNo || undefined,
+      departmentName: mark.exam.department.name,
+      semester: mark.exam.semester,
+      shift: mark.exam.shift,
+      session: mark.exam.session,
+      examName: mark.exam.name,
+      examType: mark.exam.examType,
+      subjectName: mark.exam.subject.name,
+      subjectCode: mark.exam.subject.code,
+      totalMarks: mark.totalMarks,
+      obtainedMarks: mark.obtainedMarks,
+      percentage: mark.percentage,
+      grade: mark.grade || '-',
+      gradePoint: mark.gradePoint ?? 0,
+      remarks: mark.remarks || undefined,
+      status: mark.status,
+      publishedAt: mark.exam.publishedAt,
+      teacherName: mark.exam.teacher.user.name,
+    });
+  }
+}
