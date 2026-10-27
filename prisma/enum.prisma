@@ -44,3 +44,17 @@ enum AttendanceType {
   PRACTICAL
 }
 
+enum ExamType {
+  MID_TERM
+  FINAL
+  CLASS_TEST
+  PRACTICAL_ASSESSMENT
+  QUIZ
+  OTHER
+}
+
+enum ResultPublicationStatus {
+  DRAFT
+  PUBLISHED
+}
+
