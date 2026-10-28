@@ -164,6 +164,27 @@ export class TeacherMarksService {
       throw new BadRequestException('At least one student mark must be provided');
     }
 
+    // Verify students belong to authorized class scope (supporting both StudentProfile.id and User.id)
+    const studentIdSet = new Set(dto.marks.map((m) => m.studentId));
+    const validStudents = await this.prisma.studentProfile.findMany({
+      where: {
+        OR: [
+          { id: { in: Array.from(studentIdSet) } },
+          { userId: { in: Array.from(studentIdSet) } },
+        ],
+        instituteId: teacherProfile.instituteId,
+        departmentId: teacherProfile.departmentId,
+        deletedAt: null,
+      },
+      select: { id: true, userId: true, rollNo: true, semester: true, shift: true, session: true },
+    });
+
+    const studentMap = new Map();
+    for (const s of validStudents) {
+      studentMap.set(s.id, s);
+      if (s.userId) studentMap.set(s.userId, s);
+    }
+
     // Validate marks bounds
     for (const item of dto.marks) {
       if (item.obtainedMarks < 0 || item.obtainedMarks > dto.totalMarks) {
