@@ -181,7 +181,7 @@ export async function generateStudentResultPdf(data: StudentResultPdfData): Prom
 export async function generateClassResultPdf(data: ClassResultPdfData): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     try {
-      const doc = new PDFDocument({ margin: 40, size: 'A4' });
+      const doc = new PDFDocument({ margin: 36, size: 'A4', bufferPages: true });
       const buffers: Buffer[] = [];
 
       doc.on('data', (chunk) => buffers.push(chunk));
