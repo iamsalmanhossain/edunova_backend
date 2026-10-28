@@ -103,6 +103,36 @@ export class TeacherMarksService {
       },
     });
 
+    await this.prisma.$transaction(async (tx) => {
+      for (const item of dto.marks) {
+        const gradeCalc = calculateGrade(item.obtainedMarks, dto.totalMarks, dto.passMarks);
+        await tx.studentMark.upsert({
+          where: { examId_studentId: { examId: exam.id, studentId: item.studentId } },
+          create: {
+            examId: exam.id,
+            studentId: item.studentId,
+            obtainedMarks: item.obtainedMarks,
+            totalMarks: dto.totalMarks,
+            percentage: gradeCalc.percentage,
+            grade: gradeCalc.grade,
+            gradePoint: gradeCalc.gradePoint,
+            remarks: item.remarks?.trim() || null,
+            status: publicationStatus,
+          },
+          update: {
+            obtainedMarks: item.obtainedMarks,
+            totalMarks: dto.totalMarks,
+            percentage: gradeCalc.percentage,
+            grade: gradeCalc.grade,
+            gradePoint: gradeCalc.gradePoint,
+            remarks: item.remarks?.trim() || null,
+            status: publicationStatus,
+            deletedAt: null,
+          },
+        });
+      }
+    });
+
     if (!subject) {
       throw new BadRequestException(
         `Subject not found or does not belong to your department (${teacherProfile.department.name}) and Semester ${dto.semester}`,
