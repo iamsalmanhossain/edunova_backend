@@ -700,6 +700,7 @@ export class TeacherMarksService {
   /**
    * 5. Update a Single Student Mark
    */
+  /** Updated student mark */
   async updateSingleMark(
     teacherUserId: string,
     examId: string,
