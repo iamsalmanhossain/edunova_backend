@@ -190,7 +190,10 @@ export async function generateClassResultPdf(data: ClassResultPdfData): Promise<
 
       const drawHeader = () => {
         // Institute Header
-        doc.fillColor('#0f172a').fontSize(15).font('Helvetica-Bold')
+        // 1. Top Decorative Brand Accent Bar
+        doc.rect(36, 20, 523.28, 4).fill('#1d4ed8');
+
+        doc.fillColor('#0f172a').fontSize(16).font('Helvetica-Bold')
           .text(data.instituteName, 40, 35, { align: 'center', width: 515 });
         doc.fontSize(11).font('Helvetica-Bold').fillColor('#2563eb')
           .text(`TABULATION / RESULT SHEET: ${data.examName.toUpperCase()} (${data.examType})`, 40, 55, { align: 'center', width: 515 });
