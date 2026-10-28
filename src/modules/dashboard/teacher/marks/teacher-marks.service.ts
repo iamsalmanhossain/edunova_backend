@@ -270,6 +270,25 @@ export class TeacherMarksService {
     return this.getExamDetailsWithStudents(teacherUserId, resultId);
   }
 
+  /**
+   * 4. Delete Result
+   */
+  async deleteResult(teacherUserId: string, resultId: string) {
+    const teacherUser = await this.getAuthorizedTeacher(teacherUserId);
+    const teacherProfile = teacherUser.teacherProfile!;
+
+    const exam = await this.prisma.exam.findUnique({ where: { id: resultId } });
+    if (!exam || exam.deletedAt) throw new NotFoundException('Result not found');
+
+    const now = new Date();
+    await this.prisma.$transaction([
+      this.prisma.exam.update({ where: { id: exam.id }, data: { deletedAt: now } }),
+      this.prisma.studentMark.updateMany({ where: { examId: exam.id, deletedAt: null }, data: { deletedAt: now } }),
+    ]);
+
+    return { message: 'Result deleted successfully' };
+  }
+
   async createExam(teacherUserId: string, dto: CreateExamDto) {
     const teacherUser = await this.getAuthorizedTeacher(teacherUserId);
     const teacherProfile = teacherUser.teacherProfile!;
