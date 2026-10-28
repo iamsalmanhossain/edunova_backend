@@ -124,6 +124,47 @@ export class TeacherMarksService {
         throw new BadRequestException(`Invalid marks for student ${item.studentId}`);
       }
     }
+
+    const publicationStatus = dto.publish ? ResultPublicationStatus.PUBLISHED : ResultPublicationStatus.DRAFT;
+    const publishedAt = dto.publish ? new Date() : null;
+
+    const exam = await this.prisma.exam.upsert({
+      where: {
+        departmentId_subjectId_semester_shift_session_name: {
+          departmentId: teacherProfile.departmentId,
+          subjectId: dto.subjectId,
+          semester: dto.semester,
+          shift,
+          session: dto.session.trim(),
+          name: dto.examName.trim(),
+        },
+      },
+      create: {
+        instituteId: teacherProfile.instituteId,
+        departmentId: teacherProfile.departmentId,
+        teacherId: teacherProfile.id,
+        subjectId: dto.subjectId,
+        semester: dto.semester,
+        shift,
+        session: dto.session.trim(),
+        name: dto.examName.trim(),
+        examType: dto.examType ?? ExamType.MID_TERM,
+        totalMarks: dto.totalMarks,
+        passMarks: dto.passMarks ?? null,
+        status: publicationStatus,
+        publishedAt,
+        remarks: dto.remarks?.trim() || null,
+      },
+      update: {
+        totalMarks: dto.totalMarks,
+        passMarks: dto.passMarks ?? null,
+        examType: dto.examType ?? ExamType.MID_TERM,
+        status: publicationStatus,
+        publishedAt: publicationStatus === ResultPublicationStatus.PUBLISHED ? (publishedAt || new Date()) : null,
+        remarks: dto.remarks?.trim() || null,
+        deletedAt: null,
+      },
+    });
   }
 
   async createExam(teacherUserId: string, dto: CreateExamDto) {
