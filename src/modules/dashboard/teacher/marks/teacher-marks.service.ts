@@ -117,6 +117,13 @@ export class TeacherMarksService {
     if (!dto.marks || dto.marks.length === 0) {
       throw new BadRequestException('At least one student mark must be provided');
     }
+
+    // Validate marks bounds
+    for (const item of dto.marks) {
+      if (item.obtainedMarks < 0 || item.obtainedMarks > dto.totalMarks) {
+        throw new BadRequestException(`Invalid marks for student ${item.studentId}`);
+      }
+    }
   }
 
   async createExam(teacherUserId: string, dto: CreateExamDto) {
