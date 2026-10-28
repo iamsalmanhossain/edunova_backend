@@ -6,7 +6,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
-import { ResultPublicationStatus } from '@prisma/client';
+import { ExamType, ResultPublicationStatus } from '@prisma/client';
+import { SubmitResultDto } from './dto/submit-result.dto.js';
+import { BulkSubmitResultsDto } from './dto/bulk-submit-results.dto.js';
+import { ImportExcelResultDto } from './dto/import-excel-result.dto.js';
+import { QueryTeacherResultsDto } from './dto/query-results.dto.js';
 import * as XLSX from 'xlsx';
 import { PrismaService } from '../../../../core/prisma/prisma.service.js';
 import { AuditService } from '../../../../core/audit/audit.service.js';
