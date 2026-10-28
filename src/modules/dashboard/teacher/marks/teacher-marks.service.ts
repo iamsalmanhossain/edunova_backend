@@ -213,6 +213,56 @@ export class TeacherMarksService {
     });
   }
 
+  /**
+   * 2. View/List Results Given by Teacher
+   */
+  async getResults(teacherUserId: string, query: QueryTeacherResultsDto) {
+    const teacherUser = await this.getAuthorizedTeacher(teacherUserId);
+    const teacherProfile = teacherUser.teacherProfile!;
+
+    const semesterNum = query.semester != null ? Number(query.semester) : undefined;
+    const sessionStr = query.session ? query.session.trim() : undefined;
+    const shiftVal = query.shift || teacherProfile.shift;
+
+    const where: Prisma.ExamWhereInput = {
+      instituteId: teacherProfile.instituteId,
+      departmentId: teacherProfile.departmentId,
+      shift: shiftVal,
+      deletedAt: null,
+      ...(semesterNum && { semester: semesterNum }),
+      ...(query.subjectId && { subjectId: query.subjectId }),
+      ...(sessionStr && { session: sessionStr }),
+      ...(query.status && { status: query.status }),
+      ...(query.examType && { examType: query.examType }),
+      ...(query.search && {
+        OR: [
+          { name: { contains: query.search.trim(), mode: 'insensitive' } },
+          { subject: { name: { contains: query.search.trim(), mode: 'insensitive' } } },
+        ],
+      }),
+    };
+
+    const page = Math.max(1, Number(query.page) || 1);
+    const limit = Math.max(1, Math.min(100, Number(query.limit) || 20));
+    const skip = (page - 1) * limit;
+
+    const [total, exams] = await Promise.all([
+      this.prisma.exam.count({ where }),
+      this.prisma.exam.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          subject: { select: { id: true, name: true, code: true } },
+          marks: { select: { obtainedMarks: true, grade: true } },
+        },
+      }),
+    ]);
+
+    return { total, data: exams };
+  }
+
   async createExam(teacherUserId: string, dto: CreateExamDto) {
     const teacherUser = await this.getAuthorizedTeacher(teacherUserId);
     const teacherProfile = teacherUser.teacherProfile!;
