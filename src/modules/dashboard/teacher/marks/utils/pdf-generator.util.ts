@@ -220,7 +220,7 @@ export async function generateClassResultPdf(data: ClassResultPdfData): Promise<
       let currentY = tableTop;
 
       const drawTableHeader = (y: number) => {
-        doc.rect(40, y, 515, 20).fill('#e2e8f0');
+        doc.rect(36, y, 523.28, 22).fill('#1e293b');
         doc.strokeColor('#cbd5e1').rect(40, y, 515, 20).stroke();
 
         doc.fillColor('#0f172a').font('Helvetica-Bold').fontSize(8);
