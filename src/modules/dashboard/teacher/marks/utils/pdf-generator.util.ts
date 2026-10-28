@@ -198,7 +198,7 @@ export async function generateClassResultPdf(data: ClassResultPdfData): Promise<
         doc.fontSize(11).font('Helvetica-Bold').fillColor('#2563eb')
           .text(`TABULATION / RESULT SHEET: ${data.examName.toUpperCase()} (${data.examType})`, 40, 55, { align: 'center', width: 515 });
 
-        // Meta info strip
+        // 3. Structured 2-Column Meta Info Box (Prevents all text collision)
         doc.rect(40, 75, 515, 38).fill('#f8fafc');
         doc.strokeColor('#cbd5e1').rect(40, 75, 515, 38).stroke();
 
