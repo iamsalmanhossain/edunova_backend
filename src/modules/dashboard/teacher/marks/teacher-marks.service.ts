@@ -187,6 +187,10 @@ export class TeacherMarksService {
 
     // Validate marks bounds
     for (const item of dto.marks) {
+      const matched = studentMap.get(item.studentId);
+      if (!matched) {
+        throw new BadRequestException(`Student ${item.studentId} not found in your department (${teacherProfile.department.name}). Please verify student ID.`);
+      }
       if (item.obtainedMarks < 0 || item.obtainedMarks > dto.totalMarks) {
         throw new BadRequestException(`Invalid marks for student ${item.studentId}`);
       }
