@@ -7,13 +7,13 @@ import {
 } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { ExamType, ResultPublicationStatus } from '@prisma/client';
+import * as XLSX from 'xlsx';
+import { PrismaService } from '../../../../core/prisma/prisma.service.js';
+import { AuditService } from '../../../../core/audit/audit.service.js';
 import { SubmitResultDto } from './dto/submit-result.dto.js';
 import { BulkSubmitResultsDto } from './dto/bulk-submit-results.dto.js';
 import { ImportExcelResultDto } from './dto/import-excel-result.dto.js';
 import { QueryTeacherResultsDto } from './dto/query-results.dto.js';
-import * as XLSX from 'xlsx';
-import { PrismaService } from '../../../../core/prisma/prisma.service.js';
-import { AuditService } from '../../../../core/audit/audit.service.js';
 import { CreateExamDto } from './dto/create-exam.dto.js';
 import { EnterMarksDto } from './dto/enter-marks.dto.js';
 import { UpdateMarkDto } from './dto/update-mark.dto.js';
@@ -85,15 +85,15 @@ export class TeacherMarksService {
   }
 
   /**
-   * 1. Create an Exam / Assessment
-   */
-  /**
-   * 1. Submit Exam Results (Direct result entry)
+   * 1. Submit Exam Results (Direct result entry - no separate exam creation needed)
+   * Automatically creates or updates the exam assessment with the input examName,
+   * calculates grades, and saves/publishes student marks in one operation.
    */
   async submitResult(teacherUserId: string, dto: SubmitResultDto) {
     const teacherUser = await this.getAuthorizedTeacher(teacherUserId);
     const teacherProfile = teacherUser.teacherProfile!;
 
+    // 1. Validate subject belongs to teacher's department and semester
     const subject = await this.prisma.subject.findFirst({
       where: {
         id: dto.subjectId,
@@ -102,52 +102,6 @@ export class TeacherMarksService {
         deletedAt: null,
       },
     });
-
-    await this.prisma.$transaction(async (tx) => {
-      for (const item of dto.marks) {
-        const gradeCalc = calculateGrade(item.obtainedMarks, dto.totalMarks, dto.passMarks);
-        await tx.studentMark.upsert({
-          where: { examId_studentId: { examId: exam.id, studentId: item.studentId } },
-          create: {
-            examId: exam.id,
-            studentId: item.studentId,
-            obtainedMarks: item.obtainedMarks,
-            totalMarks: dto.totalMarks,
-            percentage: gradeCalc.percentage,
-            grade: gradeCalc.grade,
-            gradePoint: gradeCalc.gradePoint,
-            remarks: item.remarks?.trim() || null,
-            status: publicationStatus,
-          },
-          update: {
-            obtainedMarks: item.obtainedMarks,
-            totalMarks: dto.totalMarks,
-            percentage: gradeCalc.percentage,
-            grade: gradeCalc.grade,
-            gradePoint: gradeCalc.gradePoint,
-            remarks: item.remarks?.trim() || null,
-            status: publicationStatus,
-            deletedAt: null,
-          },
-        });
-      }
-    });
-
-    await this.auditService.logEvent({
-      action: dto.publish ? 'RESULT_SUBMITTED_AND_PUBLISHED' : 'RESULT_SUBMITTED_DRAFT',
-      entityType: 'Exam',
-      entityId: exam.id,
-      actorId: teacherUserId,
-      metadata: { examName: exam.name, marksCount: dto.marks.length },
-    });
-
-    return {
-      message: dto.publish ? `Result for "${exam.name}" published successfully` : `Result for "${exam.name}" saved as draft`,
-      resultId: exam.id,
-      examName: exam.name,
-      status: publicationStatus,
-      publishedAt: exam.publishedAt,
-    };
 
     if (!subject) {
       throw new BadRequestException(
@@ -160,45 +114,62 @@ export class TeacherMarksService {
     }
 
     const shift = dto.shift || teacherProfile.shift;
+
     if (!dto.marks || dto.marks.length === 0) {
       throw new BadRequestException('At least one student mark must be provided');
     }
 
-    // Verify students belong to authorized class scope (supporting both StudentProfile.id and User.id)
-    const studentIdSet = new Set(dto.marks.map((m) => m.studentId));
+    // 2. Validate marks entries
+    const studentIdSet = new Set<string>();
+    for (const item of dto.marks) {
+      if (studentIdSet.has(item.studentId)) {
+        throw new BadRequestException(
+          `Duplicate student ID ${item.studentId} found in submitted marks list`,
+        );
+      }
+      studentIdSet.add(item.studentId);
+
+      if (item.obtainedMarks < 0) {
+        throw new BadRequestException(
+          `Obtained marks cannot be negative for student ${item.studentId}`,
+        );
+      }
+      if (item.obtainedMarks > dto.totalMarks) {
+        throw new BadRequestException(
+          `Obtained marks (${item.obtainedMarks}) cannot exceed total marks (${dto.totalMarks})`,
+        );
+      }
+    }
+
+    // 3. Verify students belong to authorized class scope
     const validStudents = await this.prisma.studentProfile.findMany({
       where: {
-        OR: [
-          { id: { in: Array.from(studentIdSet) } },
-          { userId: { in: Array.from(studentIdSet) } },
-        ],
+        id: { in: Array.from(studentIdSet) },
         instituteId: teacherProfile.instituteId,
         departmentId: teacherProfile.departmentId,
+        semester: dto.semester,
+        shift,
+        session: dto.session.trim(),
         deletedAt: null,
       },
-      select: { id: true, userId: true, rollNo: true, semester: true, shift: true, session: true },
+      select: { id: true, rollNo: true },
     });
 
-    const studentMap = new Map();
-    for (const s of validStudents) {
-      studentMap.set(s.id, s);
-      if (s.userId) studentMap.set(s.userId, s);
-    }
-
-    // Validate marks bounds
+    const validStudentIdSet = new Set(validStudents.map((s) => s.id));
     for (const item of dto.marks) {
-      const matched = studentMap.get(item.studentId);
-      if (!matched) {
-        throw new BadRequestException(`Student ${item.studentId} not found in your department (${teacherProfile.department.name}). Please verify student ID.`);
-      }
-      if (item.obtainedMarks < 0 || item.obtainedMarks > dto.totalMarks) {
-        throw new BadRequestException(`Invalid marks for student ${item.studentId}`);
+      if (!validStudentIdSet.has(item.studentId)) {
+        throw new BadRequestException(
+          `Student ${item.studentId} is not enrolled in this department, semester, shift, and session`,
+        );
       }
     }
 
-    const publicationStatus = dto.publish ? ResultPublicationStatus.PUBLISHED : ResultPublicationStatus.DRAFT;
+    const publicationStatus = dto.publish
+      ? ResultPublicationStatus.PUBLISHED
+      : ResultPublicationStatus.DRAFT;
     const publishedAt = dto.publish ? new Date() : null;
 
+    // 4. Upsert the Exam record using the unique constraint
     const exam = await this.prisma.exam.upsert({
       where: {
         departmentId_subjectId_semester_shift_session_name: {
@@ -236,23 +207,99 @@ export class TeacherMarksService {
         deletedAt: null,
       },
     });
+
+    // 5. Upsert Student Marks within a transaction
+    await this.prisma.$transaction(async (tx) => {
+      for (const item of dto.marks) {
+        const gradeCalc = calculateGrade(
+          item.obtainedMarks,
+          dto.totalMarks,
+          dto.passMarks,
+        );
+
+        await tx.studentMark.upsert({
+          where: {
+            examId_studentId: {
+              examId: exam.id,
+              studentId: item.studentId,
+            },
+          },
+          create: {
+            examId: exam.id,
+            studentId: item.studentId,
+            obtainedMarks: item.obtainedMarks,
+            totalMarks: dto.totalMarks,
+            percentage: gradeCalc.percentage,
+            grade: gradeCalc.grade,
+            gradePoint: gradeCalc.gradePoint,
+            remarks: item.remarks?.trim() || null,
+            status: publicationStatus,
+          },
+          update: {
+            obtainedMarks: item.obtainedMarks,
+            totalMarks: dto.totalMarks,
+            percentage: gradeCalc.percentage,
+            grade: gradeCalc.grade,
+            gradePoint: gradeCalc.gradePoint,
+            remarks: item.remarks?.trim() || null,
+            status: publicationStatus,
+            deletedAt: null,
+          },
+        });
+      }
+    });
+
+    await this.auditService.logEvent({
+      action: dto.publish ? 'RESULT_SUBMITTED_AND_PUBLISHED' : 'RESULT_SUBMITTED_DRAFT',
+      entityType: 'Exam',
+      entityId: exam.id,
+      actorId: teacherUserId,
+      metadata: {
+        examName: exam.name,
+        subjectId: exam.subjectId,
+        marksCount: dto.marks.length,
+        status: publicationStatus,
+      },
+    });
+
+    return {
+      message: dto.publish
+        ? `Result for "${exam.name}" submitted and published successfully. Students can now view their marks.`
+        : `Result for "${exam.name}" saved as draft. You can publish it when ready.`,
+      resultId: exam.id,
+      examName: exam.name,
+      examType: exam.examType,
+      subject: {
+        id: subject.id,
+        name: subject.name,
+        code: subject.code,
+      },
+      semester: exam.semester,
+      shift: exam.shift,
+      session: exam.session,
+      totalMarks: exam.totalMarks,
+      passMarks: exam.passMarks,
+      status: publicationStatus,
+      publishedAt: exam.publishedAt,
+      marksSubmittedCount: dto.marks.length,
+    };
   }
 
   /**
-   * 2. View/List Results Given by Teacher
-   */
-  /**
    * Bulk Submit Multiple Exam Results (JSON)
+   * Process multiple exam results in a single API call.
    */
   async bulkSubmitResults(teacherUserId: string, dto: BulkSubmitResultsDto) {
     if (!dto.results || dto.results.length === 0) {
       throw new BadRequestException('At least one exam result must be provided in bulk');
     }
+
     const processed = [];
     for (const item of dto.results) {
       const res = await this.submitResult(teacherUserId, item);
       processed.push(res);
     }
+
     return {
       message: `Successfully processed ${processed.length} exam results in bulk`,
       totalSubmitted: processed.length,
@@ -262,6 +309,123 @@ export class TeacherMarksService {
     };
   }
 
+  /**
+   * Bulk Import Results from Excel / CSV File
+   * Accepts uploaded spreadsheet, resolves Roll No / Student ID, and saves all marks in one go.
+   */
+  async importResultsFromExcel(
+    teacherUserId: string,
+    fileBuffer: Buffer,
+    meta: ImportExcelResultDto,
+  ) {
+    const teacherUser = await this.getAuthorizedTeacher(teacherUserId);
+    const teacherProfile = teacherUser.teacherProfile!;
+
+    let workbook: XLSX.WorkBook;
+    try {
+      workbook = XLSX.read(fileBuffer, { type: 'buffer' });
+    } catch {
+      throw new BadRequestException('Invalid file format. Please upload a valid .xlsx or .csv file');
+    }
+
+    const firstSheetName = workbook.SheetNames[0];
+    if (!firstSheetName) {
+      throw new BadRequestException('Spreadsheet contains no sheets');
+    }
+
+    const worksheet = workbook.Sheets[firstSheetName];
+    const rawRows = XLSX.utils.sheet_to_json<Record<string, any>>(worksheet);
+
+    if (!rawRows || rawRows.length === 0) {
+      throw new BadRequestException('Spreadsheet contains no data rows');
+    }
+
+    // Load department students to resolve rollNo -> studentId
+    const students = await this.prisma.studentProfile.findMany({
+      where: {
+        instituteId: teacherProfile.instituteId,
+        departmentId: teacherProfile.departmentId,
+        deletedAt: null,
+      },
+      select: { id: true, userId: true, rollNo: true },
+    });
+
+    const studentByRoll = new Map<string, string>();
+    const studentById = new Set<string>();
+
+    for (const s of students) {
+      studentById.add(s.id);
+      if (s.userId) studentById.add(s.userId);
+      if (s.rollNo) studentByRoll.set(s.rollNo.trim().toLowerCase(), s.id);
+    }
+
+    const marks: { studentId: string; obtainedMarks: number; remarks?: string }[] = [];
+
+    for (const row of rawRows) {
+      const roll = (row['Roll No'] ?? row['Roll'] ?? row['rollNo'] ?? row['roll'] ?? '')
+        .toString()
+        .trim();
+      const rawId = (
+        row['Student ID'] ??
+        row['Student Id'] ??
+        row['studentId'] ??
+        row['ID'] ??
+        row['id'] ??
+        ''
+      )
+        .toString()
+        .trim();
+
+      const rawMarks =
+        row['Obtained Marks'] ??
+        row['Obtained'] ??
+        row['Marks'] ??
+        row['obtainedMarks'] ??
+        row['marks'];
+
+      if (rawMarks == null || rawMarks === '') continue;
+
+      const obtainedMarks = Number(rawMarks);
+      if (isNaN(obtainedMarks) || obtainedMarks < 0) {
+        throw new BadRequestException(`Invalid obtained marks "${rawMarks}" in spreadsheet`);
+      }
+
+      let resolvedStudentId: string | undefined;
+
+      if (rawId && studentById.has(rawId)) {
+        resolvedStudentId = rawId;
+      } else if (roll && studentByRoll.has(roll.toLowerCase())) {
+        resolvedStudentId = studentByRoll.get(roll.toLowerCase());
+      }
+
+      if (!resolvedStudentId) {
+        throw new BadRequestException(
+          `Could not match student with Roll "${roll || rawId}" in your department (${teacherProfile.department.name})`,
+        );
+      }
+
+      const remarks = (row['Remarks'] ?? row['remarks'] ?? '').toString().trim() || undefined;
+
+      marks.push({
+        studentId: resolvedStudentId,
+        obtainedMarks,
+        remarks,
+      });
+    }
+
+    if (marks.length === 0) {
+      throw new BadRequestException('No valid student marks could be extracted from spreadsheet');
+    }
+
+    return this.submitResult(teacherUserId, {
+      ...meta,
+      marks,
+    });
+  }
+
+  /**
+   * 2. View/List Results Given by Teacher
+   */
   async getResults(teacherUserId: string, query: QueryTeacherResultsDto) {
     const teacherUser = await this.getAuthorizedTeacher(teacherUserId);
     const teacherProfile = teacherUser.teacherProfile!;
@@ -284,6 +448,7 @@ export class TeacherMarksService {
         OR: [
           { name: { contains: query.search.trim(), mode: 'insensitive' } },
           { subject: { name: { contains: query.search.trim(), mode: 'insensitive' } } },
+          { subject: { code: { contains: query.search.trim(), mode: 'insensitive' } } },
         ],
       }),
     };
@@ -301,12 +466,56 @@ export class TeacherMarksService {
         orderBy: { createdAt: 'desc' },
         include: {
           subject: { select: { id: true, name: true, code: true } },
-          marks: { select: { obtainedMarks: true, grade: true } },
+          marks: {
+            where: { deletedAt: null },
+            select: { obtainedMarks: true, grade: true, gradePoint: true },
+          },
+          _count: {
+            select: { marks: true },
+          },
         },
       }),
     ]);
 
-    return { total, data: exams };
+    return {
+      message: 'Results retrieved successfully',
+      data: exams.map((e) => {
+        const marksCount = e.marks.length;
+        const totalScore = e.marks.reduce((sum, m) => sum + m.obtainedMarks, 0);
+        const avgScore = marksCount > 0 ? Math.round((totalScore / marksCount) * 100) / 100 : null;
+        const passCount = e.marks.filter((m) => m.grade !== 'F').length;
+        const failCount = marksCount - passCount;
+
+        return {
+          id: e.id,
+          examName: e.name,
+          examType: e.examType,
+          subject: e.subject,
+          semester: e.semester,
+          shift: e.shift,
+          session: e.session,
+          totalMarks: e.totalMarks,
+          passMarks: e.passMarks,
+          status: e.status,
+          publishedAt: e.publishedAt,
+          remarks: e.remarks,
+          marksEnteredCount: marksCount,
+          stats: {
+            averageScore: avgScore,
+            passedStudents: passCount,
+            failedStudents: failCount,
+          },
+          createdAt: e.createdAt,
+          updatedAt: e.updatedAt,
+        };
+      }),
+      pagination: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
   }
 
   /**
@@ -323,18 +532,50 @@ export class TeacherMarksService {
     const teacherUser = await this.getAuthorizedTeacher(teacherUserId);
     const teacherProfile = teacherUser.teacherProfile!;
 
-    const exam = await this.prisma.exam.findUnique({ where: { id: resultId } });
-    if (!exam || exam.deletedAt) throw new NotFoundException('Result not found');
+    const exam = await this.prisma.exam.findUnique({
+      where: { id: resultId },
+    });
+
+    if (!exam || exam.deletedAt) {
+      throw new NotFoundException('Result not found');
+    }
+
+    if (
+      exam.instituteId !== teacherProfile.instituteId ||
+      exam.departmentId !== teacherProfile.departmentId ||
+      exam.shift !== teacherProfile.shift
+    ) {
+      throw new ForbiddenException(
+        'You are not authorized to delete this result',
+      );
+    }
 
     const now = new Date();
     await this.prisma.$transaction([
-      this.prisma.exam.update({ where: { id: exam.id }, data: { deletedAt: now } }),
-      this.prisma.studentMark.updateMany({ where: { examId: exam.id, deletedAt: null }, data: { deletedAt: now } }),
+      this.prisma.exam.update({
+        where: { id: exam.id },
+        data: { deletedAt: now },
+      }),
+      this.prisma.studentMark.updateMany({
+        where: { examId: exam.id, deletedAt: null },
+        data: { deletedAt: now },
+      }),
     ]);
+
+    await this.auditService.logEvent({
+      action: 'RESULT_DELETED',
+      entityType: 'Exam',
+      entityId: exam.id,
+      actorId: teacherUserId,
+      metadata: { examName: exam.name },
+    });
 
     return { message: 'Result deleted successfully' };
   }
 
+  /**
+   * Create an Exam / Assessment (Legacy endpoint preserved)
+   */
   async createExam(teacherUserId: string, dto: CreateExamDto) {
     const teacherUser = await this.getAuthorizedTeacher(teacherUserId);
     const teacherProfile = teacherUser.teacherProfile!;
@@ -765,7 +1006,6 @@ export class TeacherMarksService {
   /**
    * 5. Update a Single Student Mark
    */
-  /** Updated student mark */
   async updateSingleMark(
     teacherUserId: string,
     examId: string,
