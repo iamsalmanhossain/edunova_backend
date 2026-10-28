@@ -1,4 +1,4 @@
-import { IsEnum, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import { IsEnum, IsInt, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ExamType } from '@prisma/client';
 
@@ -13,6 +13,10 @@ export class QueryStudentResultsDto {
   @IsString()
   @IsOptional()
   session?: string;
+
+  @IsUUID('4')
+  @IsOptional()
+  subjectId?: string;
 
   @IsEnum(ExamType)
   @IsOptional()
