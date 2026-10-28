@@ -48,6 +48,7 @@ export class StudentResultService {
           status: ResultPublicationStatus.PUBLISHED,
           ...(query.semester != null && { semester: Number(query.semester) }),
           ...(query.session && { session: query.session.trim() }),
+          ...(query.subjectId && { subjectId: query.subjectId }),
           ...(query.examType && { examType: query.examType }),
         },
       },
