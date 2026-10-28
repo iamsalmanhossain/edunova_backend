@@ -27,7 +27,14 @@ import { QueryExamsDto } from './dto/query-exams.dto.js';
 import { PublishResultDto } from './dto/publish-result.dto.js';
 import { ConfirmImportDto } from './dto/confirm-import.dto.js';
 
-@Controller(['dashboard/teacher/exams', 'teacher/exams'])
+@Controller([
+  'dashboard/teacher/results',
+  'teacher/results',
+  'dashboard/teacher/marks',
+  'teacher/marks',
+  'dashboard/teacher/exams',
+  'teacher/exams',
+])
 export class TeacherMarksController {
   constructor(private readonly marksService: TeacherMarksService) {}
 
