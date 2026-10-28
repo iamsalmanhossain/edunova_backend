@@ -36,20 +36,24 @@ export class StudentResultController {
   }
 
   /**
-   * 3. Download My Result PDF
+   * 3. Download / View My Result PDF
+   * Defaults to inline viewing on desktop and mobile. Add ?download=true to force download.
    */
   @Can(StudentPolicy, 'readProfile')
   @Get(':examId/pdf')
   async downloadMyResultPdf(
     @CurrentUser() user: AuthenticatedUserContext,
     @Param('examId') examId: string,
+    @Query('download') download: string | undefined,
     @Res() res: Response,
   ) {
     const pdfBuffer = await this.studentResultService.downloadMyResultPdf(user.id, examId);
+    const disposition = download === 'true' ? 'attachment' : 'inline';
     res.set({
       'Content-Type': 'application/pdf',
-      'Content-Disposition': `attachment; filename="My_Result_${examId}.pdf"`,
+      'Content-Disposition': `${disposition}; filename="My_Result_${examId}.pdf"`,
       'Content-Length': pdfBuffer.length,
+      'Cache-Control': 'private, max-age=0, must-revalidate',
     });
     res.end(pdfBuffer);
   }
