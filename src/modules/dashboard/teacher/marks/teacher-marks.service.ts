@@ -87,6 +87,38 @@ export class TeacherMarksService {
   /**
    * 1. Create an Exam / Assessment
    */
+  /**
+   * 1. Submit Exam Results (Direct result entry)
+   */
+  async submitResult(teacherUserId: string, dto: SubmitResultDto) {
+    const teacherUser = await this.getAuthorizedTeacher(teacherUserId);
+    const teacherProfile = teacherUser.teacherProfile!;
+
+    const subject = await this.prisma.subject.findFirst({
+      where: {
+        id: dto.subjectId,
+        departmentId: teacherProfile.departmentId,
+        semester: dto.semester,
+        deletedAt: null,
+      },
+    });
+
+    if (!subject) {
+      throw new BadRequestException(
+        `Subject not found or does not belong to your department (${teacherProfile.department.name}) and Semester ${dto.semester}`,
+      );
+    }
+
+    if (dto.passMarks != null && dto.passMarks > dto.totalMarks) {
+      throw new BadRequestException('Pass marks cannot exceed total marks');
+    }
+
+    const shift = dto.shift || teacherProfile.shift;
+    if (!dto.marks || dto.marks.length === 0) {
+      throw new BadRequestException('At least one student mark must be provided');
+    }
+  }
+
   async createExam(teacherUserId: string, dto: CreateExamDto) {
     const teacherUser = await this.getAuthorizedTeacher(teacherUserId);
     const teacherProfile = teacherUser.teacherProfile!;
