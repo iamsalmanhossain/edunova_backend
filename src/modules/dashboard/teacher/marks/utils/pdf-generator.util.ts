@@ -214,7 +214,8 @@ export async function generateClassResultPdf(data: ClassResultPdfData): Promise<
         doc.text(`Status: ${data.status}`, 410, 97);
       };
 
-      const tableTop = 122;
+      // 4. Summary Metric Badges Strip
+      const tableTop = 156;
       const rowHeight = 20;
       let currentY = tableTop;
 
