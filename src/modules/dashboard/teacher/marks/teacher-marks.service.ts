@@ -133,6 +133,22 @@ export class TeacherMarksService {
       }
     });
 
+    await this.auditService.logEvent({
+      action: dto.publish ? 'RESULT_SUBMITTED_AND_PUBLISHED' : 'RESULT_SUBMITTED_DRAFT',
+      entityType: 'Exam',
+      entityId: exam.id,
+      actorId: teacherUserId,
+      metadata: { examName: exam.name, marksCount: dto.marks.length },
+    });
+
+    return {
+      message: dto.publish ? `Result for "${exam.name}" published successfully` : `Result for "${exam.name}" saved as draft`,
+      resultId: exam.id,
+      examName: exam.name,
+      status: publicationStatus,
+      publishedAt: exam.publishedAt,
+    };
+
     if (!subject) {
       throw new BadRequestException(
         `Subject not found or does not belong to your department (${teacherProfile.department.name}) and Semester ${dto.semester}`,
