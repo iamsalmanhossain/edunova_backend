@@ -14,9 +14,7 @@
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
-    "lint": "oxlint src/",
-    "test:teacher": "tsx src/modules/dashboard/teacher/teacher-dashboard.test.ts",
-    "test:marks": "tsx src/modules/dashboard/teacher/marks/marks-result.test.ts"
+    "lint": "oxlint src/"
   },
   "dependencies": {
     "@nestjs/authentication": "0.1.1",
