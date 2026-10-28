@@ -241,6 +241,27 @@ export class TeacherMarksService {
   /**
    * 2. View/List Results Given by Teacher
    */
+  /**
+   * Bulk Submit Multiple Exam Results (JSON)
+   */
+  async bulkSubmitResults(teacherUserId: string, dto: BulkSubmitResultsDto) {
+    if (!dto.results || dto.results.length === 0) {
+      throw new BadRequestException('At least one exam result must be provided in bulk');
+    }
+    const processed = [];
+    for (const item of dto.results) {
+      const res = await this.submitResult(teacherUserId, item);
+      processed.push(res);
+    }
+    return {
+      message: `Successfully processed ${processed.length} exam results in bulk`,
+      totalSubmitted: processed.length,
+      successful: processed.length,
+      failed: 0,
+      data: processed,
+    };
+  }
+
   async getResults(teacherUserId: string, query: QueryTeacherResultsDto) {
     const teacherUser = await this.getAuthorizedTeacher(teacherUserId);
     const teacherProfile = teacherUser.teacherProfile!;
