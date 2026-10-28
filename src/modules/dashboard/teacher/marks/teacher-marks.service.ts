@@ -263,6 +263,13 @@ export class TeacherMarksService {
     return { total, data: exams };
   }
 
+  /**
+   * 3. Get Result Details (Full Result Sheet)
+   */
+  async getResultDetails(teacherUserId: string, resultId: string) {
+    return this.getExamDetailsWithStudents(teacherUserId, resultId);
+  }
+
   async createExam(teacherUserId: string, dto: CreateExamDto) {
     const teacherUser = await this.getAuthorizedTeacher(teacherUserId);
     const teacherProfile = teacherUser.teacherProfile!;
