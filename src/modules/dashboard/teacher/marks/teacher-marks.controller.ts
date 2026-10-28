@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -20,11 +21,12 @@ import { Can } from '@nestjs/authorization';
 import type { AuthenticatedUserContext } from '../../../auth/auth.constants.js';
 import { TeacherPolicy } from '../../../authorization/policies/teacher.policy.js';
 import { TeacherMarksService } from './teacher-marks.service.js';
-import { CreateExamDto } from './dto/create-exam.dto.js';
-import { EnterMarksDto } from './dto/enter-marks.dto.js';
-import { UpdateMarkDto } from './dto/update-mark.dto.js';
-import { QueryExamsDto } from './dto/query-exams.dto.js';
+import { SubmitResultDto } from './dto/submit-result.dto.js';
+import { BulkSubmitResultsDto } from './dto/bulk-submit-results.dto.js';
+import { ImportExcelResultDto } from './dto/import-excel-result.dto.js';
+import { QueryTeacherResultsDto } from './dto/query-results.dto.js';
 import { PublishResultDto } from './dto/publish-result.dto.js';
+import { UpdateMarkDto } from './dto/update-mark.dto.js';
 import { ConfirmImportDto } from './dto/confirm-import.dto.js';
 
 @Controller([
@@ -39,44 +41,215 @@ export class TeacherMarksController {
   constructor(private readonly marksService: TeacherMarksService) {}
 
   /**
-   * 1. Create an Exam / Assessment
+   * 1. Direct Exam Result Entry (Give Result)
+   * Teacher directly enters the exam name, subject, total marks, and student marks in one operation.
+   * If `publish: true`, the result is immediately published so students can see it.
+   * Multiple exams can be created for the same subject with different exam names.
    */
   @Can(TeacherPolicy, 'teachClass')
   @Post()
-  @HttpCode(HttpStatus.CREATED)
-  async createExam(
+  @HttpCode(HttpStatus.OK)
+  async submitResult(
     @CurrentUser() user: AuthenticatedUserContext,
-    @Body() dto: CreateExamDto,
+    @Body() dto: SubmitResultDto,
   ) {
-    return this.marksService.createExam(user.id, dto);
+    return this.marksService.submitResult(user.id, dto);
   }
 
   /**
-   * 2. List Exams for Teacher's Class Scope
+   * 1b. Bulk Submit Multiple Results (JSON)
+   * Submit an array of multiple exam results (e.g. CT1, CT2, Midterm) in one single request.
+   */
+  @Can(TeacherPolicy, 'teachClass')
+  @Post('bulk')
+  @HttpCode(HttpStatus.OK)
+  async bulkSubmitResults(
+    @CurrentUser() user: AuthenticatedUserContext,
+    @Body() dto: BulkSubmitResultsDto,
+  ) {
+    return this.marksService.bulkSubmitResults(user.id, dto);
+  }
+
+  /**
+   * 1c. Bulk Import Class Results from Excel / CSV Spreadsheet
+   * Upload an Excel or CSV file containing Roll No and Marks to auto-create and populate results.
+   */
+  @Can(TeacherPolicy, 'teachClass')
+  @Post('import-excel')
+  @HttpCode(HttpStatus.OK)
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: 10 * 1024 * 1024 }, // 10MB
+    }),
+  )
+  async importResultsFromExcel(
+    @CurrentUser() user: AuthenticatedUserContext,
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @Body() meta: ImportExcelResultDto,
+  ) {
+    if (!file || !file.buffer) {
+      throw new BadRequestException('Please attach an Excel (.xlsx) or CSV (.csv) file');
+    }
+    return this.marksService.importResultsFromExcel(user.id, file.buffer, meta);
+  }
+
+  /**
+   * 2. View/List Results Submitted by Teacher
+   * Supports filtering by `subjectId`, `semester`, `session`, `status`, and `search`.
    */
   @Can(TeacherPolicy, 'teachClass')
   @Get()
-  async getExams(
+  async getResults(
     @CurrentUser() user: AuthenticatedUserContext,
-    @Query() query: QueryExamsDto,
+    @Query() query: QueryTeacherResultsDto,
   ) {
-    return this.marksService.getExams(user.id, query);
+    return this.marksService.getResults(user.id, query);
   }
 
   /**
-   * 3. Download Sample Import Template (Excel or CSV)
+   * 3. Publish or Unpublish a Result
+   * Sets status to `PUBLISHED` (visible to students) or `DRAFT`.
    */
   @Can(TeacherPolicy, 'teachClass')
-  @Get(':examId/template')
+  @Patch(':id/publish')
+  async updatePublicationStatus(
+    @CurrentUser() user: AuthenticatedUserContext,
+    @Param('id') id: string,
+    @Body() dto: PublishResultDto,
+  ) {
+    return this.marksService.updatePublicationStatus(user.id, id, dto);
+  }
+
+  /**
+   * 4. Get Complete Result Details / Sheet for a specific Exam Result
+   */
+  @Can(TeacherPolicy, 'teachClass')
+  @Get(':id')
+  async getResultDetails(
+    @CurrentUser() user: AuthenticatedUserContext,
+    @Param('id') id: string,
+  ) {
+    return this.marksService.getResultDetails(user.id, id);
+  }
+
+  /**
+   * 5. Update a Single Student's Mark within a Result
+   */
+  @Can(TeacherPolicy, 'teachClass')
+  @Patch([':id/students/:studentId', ':id/marks/:studentId'])
+  async updateSingleMark(
+    @CurrentUser() user: AuthenticatedUserContext,
+    @Param('id') id: string,
+    @Param('studentId') studentId: string,
+    @Body() dto: UpdateMarkDto,
+  ) {
+    return this.marksService.updateSingleMark(user.id, id, studentId, dto);
+  }
+
+  /**
+   * 6. Delete a Result
+   */
+  @Can(TeacherPolicy, 'teachClass')
+  @Delete(':id')
+  async deleteResult(
+    @CurrentUser() user: AuthenticatedUserContext,
+    @Param('id') id: string,
+  ) {
+    return this.marksService.deleteResult(user.id, id);
+  }
+
+  /**
+   * 7. Download Complete Class Result Sheet as PDF
+   * Defaults to inline viewing for seamless rendering on mobile & desktop browsers.
+   * Add ?download=true to force binary file download.
+   */
+  @Can(TeacherPolicy, 'teachClass')
+  @Get(':id/pdf')
+  async downloadClassPdf(
+    @CurrentUser() user: AuthenticatedUserContext,
+    @Param('id') id: string,
+    @Query('download') download: string | undefined,
+    @Res() res: Response,
+  ) {
+    const pdfBuffer = await this.marksService.downloadClassResultPdf(user.id, id);
+    const disposition = download === 'true' ? 'attachment' : 'inline';
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `${disposition}; filename="Class_Result_${id}.pdf"`,
+      'Content-Length': pdfBuffer.length,
+      'Cache-Control': 'private, max-age=0, must-revalidate',
+    });
+    res.end(pdfBuffer);
+  }
+
+  /**
+   * 8. Download Complete Class Result Sheet as Excel (.xlsx)
+   * Sends authoritative Office OpenXML spreadsheet headers for direct opening in Excel/Google Sheets.
+   */
+  @Can(TeacherPolicy, 'teachClass')
+  @Get(':id/excel')
+  async downloadClassExcel(
+    @CurrentUser() user: AuthenticatedUserContext,
+    @Param('id') id: string,
+    @Res() res: Response,
+  ) {
+    const { buffer, fileName } = await this.marksService.downloadClassResultExcel(
+      user.id,
+      id,
+    );
+    const safeFileName = (fileName || `Result_${id}.xlsx`).replace(/[^a-zA-Z0-9_\-.]/g, '_');
+    res.set({
+      'Content-Type':
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Disposition': `attachment; filename="${safeFileName}"; filename*="UTF-8''${encodeURIComponent(safeFileName)}"`,
+      'Content-Length': buffer.length,
+      'Cache-Control': 'private, max-age=0, must-revalidate',
+    });
+    res.end(buffer);
+  }
+
+  /**
+   * 9. Download Individual Student Result Sheet as PDF
+   * Defaults to inline viewing for instant rendering on mobile and desktop.
+   */
+  @Can(TeacherPolicy, 'teachClass')
+  @Get(':id/students/:studentId/pdf')
+  async downloadStudentPdf(
+    @CurrentUser() user: AuthenticatedUserContext,
+    @Param('id') id: string,
+    @Param('studentId') studentId: string,
+    @Query('download') download: string | undefined,
+    @Res() res: Response,
+  ) {
+    const pdfBuffer = await this.marksService.downloadStudentResultPdf(
+      user.id,
+      id,
+      studentId,
+    );
+    const disposition = download === 'true' ? 'attachment' : 'inline';
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `${disposition}; filename="Student_Result_${studentId}.pdf"`,
+      'Content-Length': pdfBuffer.length,
+      'Cache-Control': 'private, max-age=0, must-revalidate',
+    });
+    res.end(pdfBuffer);
+  }
+
+  /**
+   * 10. Download Sample Import Template (Excel or CSV)
+   */
+  @Can(TeacherPolicy, 'teachClass')
+  @Get(':id/template')
   async downloadTemplate(
     @CurrentUser() user: AuthenticatedUserContext,
-    @Param('examId') examId: string,
+    @Param('id') id: string,
     @Query('format') format: 'xlsx' | 'csv' = 'xlsx',
     @Res() res: Response,
   ) {
     const { buffer, fileName, mimeType } = await this.marksService.getImportTemplate(
       user.id,
-      examId,
+      id,
       format === 'csv' ? 'csv' : 'xlsx',
     );
 
@@ -90,10 +263,10 @@ export class TeacherMarksController {
   }
 
   /**
-   * 4. Upload File and Preview Bulk Marks Import
+   * 11. Upload File and Preview Bulk Marks Import
    */
   @Can(TeacherPolicy, 'teachClass')
-  @Post(':examId/import/preview')
+  @Post(':id/import/preview')
   @UseInterceptors(
     FileInterceptor('file', {
       limits: { fileSize: 5 * 1024 * 1024 }, // 5 MB
@@ -101,145 +274,26 @@ export class TeacherMarksController {
   )
   async previewImport(
     @CurrentUser() user: AuthenticatedUserContext,
-    @Param('examId') examId: string,
+    @Param('id') id: string,
     @UploadedFile() file?: Express.Multer.File,
   ) {
     if (!file || !file.buffer) {
       throw new BadRequestException('Please upload a valid Excel (.xlsx) or CSV file');
     }
-    return this.marksService.previewImport(user.id, examId, file.buffer);
+    return this.marksService.previewImport(user.id, id, file.buffer);
   }
 
   /**
-   * 5. Confirm Bulk Marks Import
+   * 12. Confirm Bulk Marks Import
    */
   @Can(TeacherPolicy, 'teachClass')
-  @Post(':examId/import/confirm')
+  @Post(':id/import/confirm')
   @HttpCode(HttpStatus.OK)
   async confirmImport(
     @CurrentUser() user: AuthenticatedUserContext,
-    @Param('examId') examId: string,
+    @Param('id') id: string,
     @Body() dto: ConfirmImportDto,
   ) {
-    return this.marksService.confirmImport(user.id, examId, dto);
-  }
-
-  /**
-   * 6. Download Complete Class Result Sheet as PDF
-   */
-  @Can(TeacherPolicy, 'teachClass')
-  @Get(':examId/pdf')
-  async downloadClassPdf(
-    @CurrentUser() user: AuthenticatedUserContext,
-    @Param('examId') examId: string,
-    @Res() res: Response,
-  ) {
-    const pdfBuffer = await this.marksService.downloadClassResultPdf(user.id, examId);
-    res.set({
-      'Content-Type': 'application/pdf',
-      'Content-Disposition': `attachment; filename="Class_Result_${examId}.pdf"`,
-      'Content-Length': pdfBuffer.length,
-    });
-    res.end(pdfBuffer);
-  }
-
-  /**
-   * 7. Download Complete Class Result Sheet as Excel (.xlsx)
-   */
-  @Can(TeacherPolicy, 'teachClass')
-  @Get(':examId/excel')
-  async downloadClassExcel(
-    @CurrentUser() user: AuthenticatedUserContext,
-    @Param('examId') examId: string,
-    @Res() res: Response,
-  ) {
-    const { buffer, fileName } = await this.marksService.downloadClassResultExcel(
-      user.id,
-      examId,
-    );
-    res.set({
-      'Content-Type':
-        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      'Content-Disposition': `attachment; filename="${fileName}"`,
-      'Content-Length': buffer.length,
-    });
-    res.end(buffer);
-  }
-
-  /**
-   * 8. Download Individual Student Result Sheet as PDF
-   */
-  @Can(TeacherPolicy, 'teachClass')
-  @Get(':examId/students/:studentId/pdf')
-  async downloadStudentPdf(
-    @CurrentUser() user: AuthenticatedUserContext,
-    @Param('examId') examId: string,
-    @Param('studentId') studentId: string,
-    @Res() res: Response,
-  ) {
-    const pdfBuffer = await this.marksService.downloadStudentResultPdf(
-      user.id,
-      examId,
-      studentId,
-    );
-    res.set({
-      'Content-Type': 'application/pdf',
-      'Content-Disposition': `attachment; filename="Student_Result_${studentId}.pdf"`,
-      'Content-Length': pdfBuffer.length,
-    });
-    res.end(pdfBuffer);
-  }
-
-  /**
-   * 9. Publish or Unpublish Result
-   */
-  @Can(TeacherPolicy, 'teachClass')
-  @Patch(':examId/publish')
-  async updatePublicationStatus(
-    @CurrentUser() user: AuthenticatedUserContext,
-    @Param('examId') examId: string,
-    @Body() dto: PublishResultDto,
-  ) {
-    return this.marksService.updatePublicationStatus(user.id, examId, dto);
-  }
-
-  /**
-   * 10. Enter/Save Marks for an Exam (Single or Batch)
-   */
-  @Can(TeacherPolicy, 'teachClass')
-  @Post(':examId/marks')
-  @HttpCode(HttpStatus.OK)
-  async enterMarks(
-    @CurrentUser() user: AuthenticatedUserContext,
-    @Param('examId') examId: string,
-    @Body() dto: EnterMarksDto,
-  ) {
-    return this.marksService.enterMarks(user.id, examId, dto);
-  }
-
-  /**
-   * 11. Update a Single Student's Mark
-   */
-  @Can(TeacherPolicy, 'teachClass')
-  @Patch(':examId/marks/:studentId')
-  async updateSingleMark(
-    @CurrentUser() user: AuthenticatedUserContext,
-    @Param('examId') examId: string,
-    @Param('studentId') studentId: string,
-    @Body() dto: UpdateMarkDto,
-  ) {
-    return this.marksService.updateSingleMark(user.id, examId, studentId, dto);
-  }
-
-  /**
-   * 12. Get Exam Details with Students Marks Table
-   */
-  @Can(TeacherPolicy, 'teachClass')
-  @Get(':examId')
-  async getExamDetails(
-    @CurrentUser() user: AuthenticatedUserContext,
-    @Param('examId') examId: string,
-  ) {
-    return this.marksService.getExamDetailsWithStudents(user.id, examId);
+    return this.marksService.confirmImport(user.id, id, dto);
   }
 }
