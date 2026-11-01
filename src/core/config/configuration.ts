@@ -40,7 +40,7 @@ export default () => ({
   },
   throttle: {
     ttlSeconds: parseInt(process.env.THROTTLE_TTL_SECONDS || '60', 10),
-    limit: parseInt(process.env.THROTTLE_LIMIT || '100', 10),
+    limit: parseInt(process.env.THROTTLE_LIMIT || '20', 10),
     authLimit: parseInt(process.env.AUTH_THROTTLE_LIMIT || '5', 10),
     otpLimit: parseInt(process.env.OTP_THROTTLE_LIMIT || '3', 10),
   },

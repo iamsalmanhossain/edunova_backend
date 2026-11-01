@@ -8,6 +8,9 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   const configService = app.get(ConfigService);
 
+  // Trust Reverse Proxy (Render / Cloudflare / Nginx) to identify real client IPs
+  app.getHttpAdapter().getInstance().set('trust proxy', 1);
+
   // 1. Security Headers (Helmet)
   app.use(helmet());
 
