@@ -1,4 +1,4 @@
-import {
+﻿import {
   BadRequestException,
   ConflictException,
   Injectable,
@@ -164,6 +164,7 @@ export class UserService {
         await tx.studentProfile.update({
           where: { userId },
           data: {
+            ...(sp.instituteId !== undefined && { instituteId: sp.instituteId }),
             ...(sp.rollNo !== undefined && { rollNo: sp.rollNo?.trim() || null }),
             ...(sp.registrationNo !== undefined && { registrationNo: sp.registrationNo?.trim() || null }),
             ...(sp.departmentId !== undefined && { departmentId: sp.departmentId }),
@@ -193,6 +194,8 @@ export class UserService {
         await tx.teacherProfile.update({
           where: { userId },
           data: {
+            ...(tp.instituteId !== undefined && { instituteId: tp.instituteId }),
+            ...(tp.departmentId !== undefined && { departmentId: tp.departmentId }),
             ...(tp.shift !== undefined && { shift: tp.shift as any }),
             ...(tp.designation !== undefined && { designation: tp.designation?.trim() || null }),
             ...(tp.qualification !== undefined && { qualification: tp.qualification?.trim() || null }),

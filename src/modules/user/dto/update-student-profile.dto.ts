@@ -18,6 +18,10 @@ export enum GenderDto {
 }
 
 export class UpdateStudentProfileDto {
+  @IsUUID('4')
+  @IsOptional()
+  instituteId?: string;
+
   @IsString()
   @IsOptional()
   @MaxLength(50)

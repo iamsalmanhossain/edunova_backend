@@ -12,6 +12,10 @@ import { ShiftDto } from '../../auth/dto/student-register.dto.js';
 export class UpdateTeacherProfileDto {
   @IsUUID('4')
   @IsOptional()
+  instituteId?: string;
+
+  @IsUUID('4')
+  @IsOptional()
   departmentId?: string;
 
   @IsEnum(ShiftDto)

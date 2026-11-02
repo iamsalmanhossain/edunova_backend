@@ -1,0 +1,174 @@
+# 🚀 Edunova IMS - Complete API Routes Documentation
+
+**Base API URL:** `https://your-domain.onrender.com/api/v1` (বা লোকালহোস্টে `http://localhost:5000/api/v1`)
+
+---
+
+## 📌 সূচিপত্র (Table of Contents)
+1. [Common & Public Routes (সবার জন্য উন্মুক্ত ও সাধারণ রুট)](#১-common--public-routes)
+2. [Authentication Routes (রেজিস্ট্রেশন, লগইন ও পাসওয়ার্ড)](#২-authentication-routes)
+3. [User Self Profile Routes (নিজস্ব প্রোফাইল - Student, Teacher, Admin)](#৩-user-self-profile-routes)
+4. [Teacher Portal Routes (শুধুমাত্র শিক্ষকদের জন্য)](#৪-teacher-portal-routes)
+5. [Student Portal Routes (শুধুমাত্র শিক্ষার্থীদের জন্য)](#৫-student-portal-routes)
+6. [Admin Portal Routes (অ্যাডমিন ও সুপার অ্যাডমিন)](#৬-admin-portal-routes)
+7. [Academic Master Data Routes (ইনস্টিটিউট, ডিপার্টমেন্ট ও সাবজেক্ট)](#৭-academic-master-data-routes)
+8. [File Uploader Routes (Cloudinary ও ফাইল আপলোড)](#৮-file-uploader-routes)
+
+---
+
+## ১. Common & Public Routes
+যেসব রুট কোনো টোকেন ছাড়াই যে কেউ দেখতে বা অ্যাক্সেস করতে পারে (পাবলিক ডেটা ও হেলথ চেক)।
+
+| Method | Endpoint | অ্যাক্সেস | বিবরণ |
+| :---: | :--- | :---: | :--- |
+| `GET` | `/` | Public | সার্ভার হেলথ চেক / রুট পিং (`Hello World!`) |
+| `GET` | `/institutes` | Public | সমস্ত ইনস্টিটিউটের তালিকা দেখা (নাম, কোড, ঠিকানা) |
+| `GET` | `/institutes/:id` | Public | নির্দিষ্ট কোনো ইনস্টিটিউটের বিস্তারিত প্রোফাইল দেখা |
+| `GET` | `/departments` | Public | সমস্ত ডিপার্টমেন্টের তালিকা দেখা (`?instituteId=UUID` ফিল্টারসহ) |
+| `GET` | `/departments/:id`| Public | নির্দিষ্ট ডিপার্টমেন্টের বিস্তারিত তথ্য |
+| `GET` | `/subjects` | Public | সেমিস্টার বা ডিপার্টমেন্ট অনুযায়ী সাবজেক্টের তালিকা |
+| `GET` | `/subjects/:id` | Public | নির্দিষ্ট কোনো সাবজেক্টের বিস্তারিত তথ্য |
+
+---
+
+## ২. Authentication Routes
+লগইন, রেজিস্ট্রেশন, ওটিপি ভেরিফিকেশন এবং সেশন ম্যানেজমেন্ট।
+
+| Method | Endpoint | অ্যাক্সেস | বিবরণ |
+| :---: | :--- | :---: | :--- |
+| `POST` | `/auth/login` | Public | সাধারণ ব্যবহারকারী (Student ও Teacher) লগইন |
+| `POST` | `/auth/administrator/login` | Public | অ্যাডমিনদের জন্য ডেডিকেটেড সুরক্ষিত লগইন পোর্টাল |
+| `POST` | `/auth/register/student` | Public | নতুন শিক্ষার্থীর ফ্রেশ অ্যাকাউন্ট রেজিস্ট্রেশন |
+| `POST` | `/auth/claim-account` | Public | শিক্ষকের প্রি-এনরোল করা স্টুডেন্টদের রোল দিয়ে অ্যাকাউন্ট ক্লেইম |
+| `POST` | `/auth/register/teacher` | Public | নতুন শিক্ষকের রেজিস্ট্রেশন (অ্যাডমিন অনুমোদনের অপেক্ষায় থাকবে) |
+| `POST` | `/auth/verify-email` | Public | ইমেইলে যাওয়া ৬ ডিজিটের ওটিপি (OTP) ভেরিফিকেশন |
+| `POST` | `/auth/resend-email-otp`| Public | ওটিপি কোড পুনরায় ইমেইলে পাঠানোর রিকোয়েস্ট |
+| `POST` | `/auth/refresh` | Public | রিফ্রেশ টোকেন পাঠিয়ে নতুন অ্যাক্সেস টোকেন নেওয়া |
+| `POST` | `/auth/forgot-password`| Public | পাসওয়ার্ড ভুলে গেলে ওটিপি কোড পাঠানোর রিকোয়েস্ট |
+| `POST` | `/auth/reset-password` | Public | ওটিপি ভেরিফাই করে নতুন পাসওয়ার্ড সেট করা |
+| `POST` | `/auth/logout` | Authenticated | বর্তমান ডিভাইস/সেশন থেকে লগআউট করা |
+| `POST` | `/auth/logout-all` | Authenticated | ইউজারের লগইন থাকা সমস্ত ডিভাইস থেকে এক ক্লিকে লগআউট |
+| `GET` | `/auth/sessions` | Authenticated | ব্যবহারকারীর সক্রিয় সেশন ও ডিভাইস লিস্ট দেখা |
+| `DELETE`| `/auth/sessions/:sessionId` | Authenticated | নির্দিষ্ট কোনো দূরবর্তী ডিভাইস সেশন রিভোক বা বন্ধ করা |
+
+---
+
+## ৩. User Self Profile Routes
+লগইন থাকা যেকোনো ইউজার (Student, Teacher, Admin) তার নিজের প্রোফাইল দেখার ও তথ্য আপডেট করার রুট।
+
+| Method | Endpoint | অ্যাক্সেস | বিবরণ |
+| :---: | :--- | :---: | :--- |
+| `GET` | `/dashboard/users/profile` | Logged In User | নিজের সম্পূর্ণ প্রোফাইল তথ্য দেখা |
+| `PATCH`| `/dashboard/users/profile` | Logged In User | নিজের নাম, ফোন ও প্রোফাইল ছবি আপডেট করা |
+
+---
+
+## ৪. Teacher Portal Routes
+শুধুমাত্র অনুমোদিত শিক্ষকদের (`TEACHER` with `approvalStatus: APPROVED`) জন্য সংরক্ষিত।
+
+### ক. ড্যাশবোর্ড ও ছাত্র তালিকা
+| Method | Endpoint | বিবরণ |
+| :---: | :--- | :--- |
+| `GET` | `/dashboard/teacher/overview` | শিক্ষকের ড্যাশবোর্ড ওভারভিউ মেট্রিক্স (মোট ছাত্র, শিফট ও ডিপার্টমেন্ট) |
+| `GET` | `/dashboard/teacher/students` | শিক্ষকের আওতাধীন ক্লাসের ছাত্রদের তালিকা (`?semester=X&search=roll`) |
+
+### খ. উপস্থিতি (Attendance) ব্যবস্থাপনা
+| Method | Endpoint | বিবরণ |
+| :---: | :--- | :--- |
+| `POST` | `/dashboard/teacher/attendance/students/pre-enroll` | ছাত্র অ্যাকাউন্ট খোলার আগেই শিক্ষক নিজে রোল দিয়ে ছাত্র ডাটাবেসে যুক্ত করা |
+| `GET` | `/dashboard/teacher/attendance/students` | সেমিস্টার ও বিষয়ভিত্তিক হাজিরা নেওয়ার জন্য প্রস্তুত ছাত্র তালিকা লোড |
+| `POST` | `/dashboard/teacher/attendance/sessions` | প্রতিদিনের ক্লাসের হাজিরা (PRESENT / ABSENT) সাবমিট করা |
+| `GET` | `/dashboard/teacher/attendance/sessions` | অতীতের সকল হাজিরার হিস্ট্রি/লিস্ট দেখা |
+| `GET` | `/dashboard/teacher/attendance/sessions/:sessionId` | নির্দিষ্ট কোনো দিনের হাজিরার বিস্তারিত শিট দেখা |
+| `GET` | `/dashboard/teacher/attendance/stats` | ক্লাসের মোট হাজিরা পার্সেন্টেজ ও পরিসংখ্যান মেট্রিক্স |
+
+### গ. পরীক্ষা ও রেজাল্ট (Marks & Results) ব্যবস্থাপনা
+| Method | Endpoint | বিবরণ |
+| :---: | :--- | :--- |
+| `POST` | `/dashboard/teacher/results` | **এক শটেই রেজাল্ট এন্ট্রি:** পরীক্ষার নাম, মোট নম্বর ও ছাত্রদের নম্বর একসাথে সেভ/পাবলিশ |
+| `POST` | `/dashboard/teacher/results/bulk` | **JSON বাল্ক সাবমিট:** এক রিকোয়েস্টে একাধিক পরীক্ষার রেজাল্ট একসাথে দেওয়া |
+| `POST` | `/dashboard/teacher/results/import-excel` | **Excel / CSV আপলোড:** স্প্রেডশিট থেকে স্বয়ংক্রিয়ভাবে পুরো ক্লাসের রেজাল্ট তোলা |
+| `GET` | `/dashboard/teacher/results` | শিক্ষকের নেওয়া সকল পরীক্ষার রেজাল্ট কার্ডস ও তালিকা |
+| `GET` | `/dashboard/teacher/results/:id` | নির্দিষ্ট কোনো পরীক্ষার পুরো ক্লাসের পূর্ণাঙ্গ রেজাল্ট শিট টেবিল |
+| `PATCH`| `/dashboard/teacher/results/:id/publish` | রেজাল্ট স্টুডেন্টদের জন্য লাইভ (`PUBLISHED`) বা ড্রাফট (`DRAFT`) করা |
+| `PATCH`| `/dashboard/teacher/results/:id/students/:studentId` | কোনো নির্দিষ্ট ছাত্রের নম্বর আপডেট বা রি-চেক করা |
+| `DELETE`| `/dashboard/teacher/results/:id`| কোনো ভুল পরীক্ষার রেজাল্ট মুছে ফেলা (Soft Delete) |
+| `GET` | `/dashboard/teacher/results/:id/pdf` | সম্পূর্ণ ক্লাসের রেজাল্ট শিট **PDF ভিউ বা ডাউনলোড** করা |
+| `GET` | `/dashboard/teacher/results/:id/excel`| সম্পূর্ণ ক্লাসের রেজাল্ট শিট **Excel (.xlsx) ডাউনলোড** করা |
+| `GET` | `/dashboard/teacher/results/:id/students/:studentId/pdf` | কোনো একক ছাত্রের অফিসিয়াল মার্কশিট PDF ডাউনলোড |
+| `GET` | `/dashboard/teacher/results/:id/template` | নম্বর তোলার জন্য এক্সেল বা সিএসভি স্যাম্পল টেমপ্লেট ডাউনলোড |
+
+---
+
+## ৫. Student Portal Routes
+শুধুমাত্র লগইন থাকা শিক্ষার্থীদের (`STUDENT`) জন্য সংরক্ষিত।
+
+| Method | Endpoint | বিবরণ |
+| :---: | :--- | :--- |
+| `GET` | `/dashboard/student/overview` | শিক্ষার্থীর নিজস্ব ড্যাশবোর্ড ওভারভিউ ও ক্লাসের তথ্য |
+| `GET` | `/dashboard/student/attendance/my-stats` | নিজের মোট হাজিরা ও উপস্থিতির হার (Attendance Percentage) |
+| `GET` | `/dashboard/student/attendance/my-history`| নিজের প্রতিদিনের হাজিরার বিস্তারিত ইতিহাস |
+| `GET` | `/dashboard/student/results` | নিজের প্রকাশিত সকল পরীক্ষার রেজাল্ট, বিষয়ভিত্তিক গ্রেড ও জিপিএ |
+| `GET` | `/dashboard/student/results/:examId` | নির্দিষ্ট কোনো বিষয়ের রেজাল্ট ও প্রাপ্ত নম্বরের বিস্তারিত বিবরণ |
+| `GET` | `/dashboard/student/results/:examId/pdf` | নিজের রেজাল্ট শিট বা একাডেমিক ট্রান্সক্রিপ্ট **PDF ভিউ ও ডাউনলোড** |
+
+---
+
+## ৬. Admin Portal Routes
+ইনস্টিটিউট অ্যাডমিন (`ADMIN`) এবং সুপার অ্যাডমিনদের (`SUPER_ADMIN`) জন্য সংরক্ষিত।
+
+### ক. অ্যাডমিন ওভারভিউ ও টিচার ম্যানেজমেন্ট
+| Method | Endpoint | বিবরণ |
+| :---: | :--- | :--- |
+| `GET` | `/dashboard/admin/overview` | ইনস্টিটিউটের মোট শিক্ষক, ছাত্র ও কার্যক্রমের পরিসংখ্যান মেট্রিক্স |
+| `GET` | `/dashboard/admin/teachers` | ইনস্টিটিউটের সকল শিক্ষকের তালিকা (ডিপার্টমেন্ট ও স্ট্যাটাস ফিল্টারসহ) |
+| `GET` | `/dashboard/admin/teachers/pending` | নতুন রেজিস্ট্রেশন করা শিক্ষকদের তালিকা (অনুমোদনের অপেক্ষায় থাকা) |
+| `PATCH`| `/dashboard/admin/teachers/:teacherId/approve` | নতুন শিক্ষককে অনুমোদন (`APPROVED`) দেওয়া |
+| `PATCH`| `/dashboard/admin/teachers/:teacherId/reject` | শিক্ষকের রেজিস্ট্রেশন আবেদন বাতিল (`REJECTED`) করা |
+| `GET` | `/dashboard/admin/teachers/:id` | নির্দিষ্ট কোনো শিক্ষকের পূর্ণাঙ্গ প্রোফাইল দেখা |
+| `PATCH`| `/dashboard/admin/teachers/:id` | নির্দিষ্ট কোনো শিক্ষকের পদবি বা তথ্য আপডেট করা |
+| `PATCH`| `/dashboard/admin/users/:userId/status` | যেকোনো ইউজারকে সাময়িক বরখাস্ত (`SUSPENDED`) বা সক্রিয় (`ACTIVE`) করা |
+| `GET` | `/dashboard/admin/audit-logs` | সিস্টেমে ঘটে যাওয়া সকল সিকিউরিটি ও কার্যক্রমের অডিট লগ দেখা |
+
+### খ. স্টুডেন্ট ম্যানেজমেন্ট
+| Method | Endpoint | বিবরণ |
+| :---: | :--- | :--- |
+| `GET` | `/dashboard/admin/students` | ইনস্টিটিউটের সকল শিক্ষার্থীর তালিকা (সেমিস্টার, ডিপার্টমেন্ট ফিল্টারসহ) |
+| `GET` | `/dashboard/admin/students/:id` | নির্দিষ্ট কোনো শিক্ষার্থীর পূর্ণাঙ্গ প্রোফাইল দেখা |
+| `PATCH`| `/dashboard/admin/students/:id` | শিক্ষার্থীর তথ্য, সেমিস্টার বা রোল নম্বর আপডেট করা |
+
+### গ. অ্যাডমিন বুটস্ট্র্যাপ
+| Method | Endpoint | বিবরণ |
+| :---: | :--- | :--- |
+| `POST` | `/admin/bootstrap` | প্রাথমিক সুপার অ্যাডমিন অ্যাকাউন্ট সিড বা রিকভারি ইউটিলিটি |
+
+---
+
+## ৭. Academic Master Data Routes
+ইনস্টিটিউট, ডিপার্টমেন্ট ও কারিকুলাম তৈরির অ্যাডমিন ম্যানেজমেন্ট রুট।
+
+| Method | Endpoint | অ্যাক্সেস | বিবরণ |
+| :---: | :--- | :---: | :--- |
+| `POST` | `/institutes` | Super Admin | নতুন পলিটেকনিক বা শিক্ষা প্রতিষ্ঠান তৈরি করা |
+| `PATCH`| `/institutes/:id` | Super Admin | শিক্ষা প্রতিষ্ঠানের নাম বা তথ্য আপডেট করা |
+| `DELETE`| `/institutes/:id`| Super Admin | শিক্ষা প্রতিষ্ঠান ডিলিট (Soft Delete) করা |
+| `POST` | `/institutes/:id/restore` | Super Admin | মুছে ফেলা প্রতিষ্ঠান পুনরুদ্ধার করা |
+| `POST` | `/departments` | Super Admin | গ্লোবাল মাস্টার ডিপার্টমেন্ট (যেমন: CST, Civil) তৈরি করা |
+| `PATCH`| `/departments/:id` | Super Admin | ডিপার্টমেন্টের নাম বা কোড আপডেট করা |
+| `DELETE`| `/departments/:id`| Super Admin | ডিপার্টমেন্ট মুছে ফেলা |
+| `POST` | `/departments/institutes/:instituteId/assign` | Admin | কোনো নির্দিষ্ট প্রতিষ্ঠানে ডিপার্টমেন্ট অফার/যুক্ত করা |
+| `DELETE`| `/departments/institutes/:instituteId/remove/:departmentId` | Admin | প্রতিষ্ঠান থেকে ডিপার্টমেন্ট সরানো |
+| `POST` | `/subjects` | Admin | নতুন সেমিস্টার সাবজেক্ট তৈরি করা |
+| `PATCH`| `/subjects/:id` | Admin | সাবজেক্টের নাম, ক্রেডিট বা কোড পরিবর্তন করা |
+| `DELETE`| `/subjects/:id` | Admin | সাবজেক্ট মুছে ফেলা |
+
+---
+
+## ৮. File Uploader Routes
+ছবি, ডকুমেন্ট এবং মিডিয়া আপলোডের রুট।
+
+| Method | Endpoint | অ্যাক্সেস | বিবরণ |
+| :---: | :--- | :---: | :--- |
+| `GET` | `/uploader/signature` | Authenticated | **Cloudinary Direct Upload Signature:** সার্ভার র‍্যাম খরচ না করে ফ্রন্টএন্ড থেকে ক্লাউডিনারিতে সরাসরি আপলোড করার নিরাপদ সিগনেচার |
+| `POST` | `/uploader/upload` | Authenticated | সার্ভারের মাধ্যমে সাধারণ ফাইল বা ইমেজ আপলোড করা |
+
