@@ -779,7 +779,6 @@ export class TeacherMarksService {
         departmentId: exam.departmentId,
         semester: exam.semester,
         shift: exam.shift,
-        session: exam.session,
         deletedAt: null,
       },
       include: {
@@ -794,17 +793,67 @@ export class TeacherMarksService {
         examId: exam.id,
         deletedAt: null,
       },
+      include: {
+        student: {
+          include: {
+            user: { select: { id: true, name: true, email: true } },
+          },
+        },
+      },
     });
 
     const marksMap = new Map<string, (typeof existingMarks)[0]>();
     existingMarks.forEach((m) => marksMap.set(m.studentId, m));
 
-    const studentMarksList = students.map((s) => {
+    // Combine roster students and any additional students with entered marks
+    const seenStudentIds = new Set<string>();
+    const combinedStudentList: Array<{
+      id: string;
+      userId: string;
+      name: string;
+      rollNo?: string | null;
+      registrationNo?: string | null;
+      semester?: number | null;
+      shift: any;
+      session?: string | null;
+    }> = [];
+
+    students.forEach((s) => {
+      seenStudentIds.add(s.id);
+      combinedStudentList.push({
+        id: s.id,
+        userId: s.userId,
+        name: s.user.name,
+        rollNo: s.rollNo,
+        registrationNo: s.registrationNo,
+        semester: s.semester,
+        shift: s.shift,
+        session: s.session,
+      });
+    });
+
+    existingMarks.forEach((m) => {
+      if (!seenStudentIds.has(m.studentId) && m.student) {
+        seenStudentIds.add(m.studentId);
+        combinedStudentList.push({
+          id: m.student.id,
+          userId: m.student.userId,
+          name: m.student.user.name,
+          rollNo: m.student.rollNo,
+          registrationNo: m.student.registrationNo,
+          semester: m.student.semester,
+          shift: m.student.shift,
+          session: m.student.session,
+        });
+      }
+    });
+
+    const studentMarksList = combinedStudentList.map((s) => {
       const mark = marksMap.get(s.id);
       return {
         studentId: s.id,
         userId: s.userId,
-        name: s.user.name,
+        name: s.name,
         rollNo: s.rollNo,
         registrationNo: s.registrationNo,
         semester: s.semester,
@@ -1572,7 +1621,6 @@ export class TeacherMarksService {
         departmentId: exam.departmentId,
         semester: exam.semester,
         shift: exam.shift,
-        session: exam.session,
         deletedAt: null,
       },
       include: {
@@ -1583,15 +1631,39 @@ export class TeacherMarksService {
 
     const marks = await this.prisma.studentMark.findMany({
       where: { examId: exam.id, deletedAt: null },
+      include: {
+        student: {
+          include: { user: { select: { name: true } } },
+        },
+      },
     });
     const marksMap = new Map(marks.map((m) => [m.studentId, m]));
 
-    const records = students.map((s, index) => {
+    const seenIds = new Set<string>();
+    const combinedList: Array<{ id: string; rollNo?: string | null; name: string }> = [];
+
+    students.forEach((s) => {
+      seenIds.add(s.id);
+      combinedList.push({ id: s.id, rollNo: s.rollNo, name: s.user.name });
+    });
+
+    marks.forEach((m) => {
+      if (!seenIds.has(m.studentId) && m.student) {
+        seenIds.add(m.studentId);
+        combinedList.push({
+          id: m.student.id,
+          rollNo: m.student.rollNo,
+          name: m.student.user.name,
+        });
+      }
+    });
+
+    const records = combinedList.map((s, index) => {
       const m = marksMap.get(s.id);
       return {
         sl: index + 1,
         rollNo: s.rollNo || '-',
-        studentName: s.user.name,
+        studentName: s.name,
         obtainedMarks: m ? m.obtainedMarks : null,
         percentage: m ? m.percentage : null,
         grade: m ? m.grade : null,
@@ -1737,7 +1809,6 @@ export class TeacherMarksService {
         departmentId: exam.departmentId,
         semester: exam.semester,
         shift: exam.shift,
-        session: exam.session,
         deletedAt: null,
       },
       include: {
@@ -1748,14 +1819,38 @@ export class TeacherMarksService {
 
     const marks = await this.prisma.studentMark.findMany({
       where: { examId: exam.id, deletedAt: null },
+      include: {
+        student: {
+          include: { user: { select: { name: true } } },
+        },
+      },
     });
     const marksMap = new Map(marks.map((m) => [m.studentId, m]));
 
-    const records = students.map((s) => {
+    const seenIds = new Set<string>();
+    const combinedList: Array<{ id: string; rollNo?: string | null; name: string }> = [];
+
+    students.forEach((s) => {
+      seenIds.add(s.id);
+      combinedList.push({ id: s.id, rollNo: s.rollNo, name: s.user.name });
+    });
+
+    marks.forEach((m) => {
+      if (!seenIds.has(m.studentId) && m.student) {
+        seenIds.add(m.studentId);
+        combinedList.push({
+          id: m.student.id,
+          rollNo: m.student.rollNo,
+          name: m.student.user.name,
+        });
+      }
+    });
+
+    const records = combinedList.map((s) => {
       const m = marksMap.get(s.id);
       return {
         rollNo: s.rollNo || 'N/A',
-        studentName: s.user.name,
+        studentName: s.name,
         studentId: s.id,
         obtainedMarks: m ? m.obtainedMarks : null,
         totalMarks: exam.totalMarks,
