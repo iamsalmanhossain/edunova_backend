@@ -14,6 +14,7 @@ import {
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
+import { StreamableFile } from '@nestjs/common';
 import type { Response } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { CurrentUser } from '@nestjs/authentication';
@@ -169,17 +170,17 @@ export class TeacherMarksController {
     @CurrentUser() user: AuthenticatedUserContext,
     @Param('id') id: string,
     @Query('download') download: string | undefined,
-    @Res() res: Response,
+    @Res({ passthrough: true }) res: Response,
   ) {
     const pdfBuffer = await this.marksService.downloadClassResultPdf(user.id, id);
     const disposition = download === 'true' ? 'attachment' : 'inline';
     res.set({
       'Content-Type': 'application/pdf',
       'Content-Disposition': `${disposition}; filename="Class_Result_${id}.pdf"`,
-      'Content-Length': pdfBuffer.length,
+      'Content-Length': pdfBuffer.length.toString(),
       'Cache-Control': 'private, max-age=0, must-revalidate',
     });
-    res.end(pdfBuffer);
+    return new StreamableFile(pdfBuffer);
   }
 
   /**
@@ -191,7 +192,7 @@ export class TeacherMarksController {
   async downloadClassExcel(
     @CurrentUser() user: AuthenticatedUserContext,
     @Param('id') id: string,
-    @Res() res: Response,
+    @Res({ passthrough: true }) res: Response,
   ) {
     const { buffer, fileName } = await this.marksService.downloadClassResultExcel(
       user.id,
@@ -202,10 +203,10 @@ export class TeacherMarksController {
       'Content-Type':
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       'Content-Disposition': `attachment; filename="${safeFileName}"; filename*="UTF-8''${encodeURIComponent(safeFileName)}"`,
-      'Content-Length': buffer.length,
+      'Content-Length': buffer.length.toString(),
       'Cache-Control': 'private, max-age=0, must-revalidate',
     });
-    res.end(buffer);
+    return new StreamableFile(buffer);
   }
 
   /**
@@ -219,7 +220,7 @@ export class TeacherMarksController {
     @Param('id') id: string,
     @Param('studentId') studentId: string,
     @Query('download') download: string | undefined,
-    @Res() res: Response,
+    @Res({ passthrough: true }) res: Response,
   ) {
     const pdfBuffer = await this.marksService.downloadStudentResultPdf(
       user.id,
@@ -230,10 +231,10 @@ export class TeacherMarksController {
     res.set({
       'Content-Type': 'application/pdf',
       'Content-Disposition': `${disposition}; filename="Student_Result_${studentId}.pdf"`,
-      'Content-Length': pdfBuffer.length,
+      'Content-Length': pdfBuffer.length.toString(),
       'Cache-Control': 'private, max-age=0, must-revalidate',
     });
-    res.end(pdfBuffer);
+    return new StreamableFile(pdfBuffer);
   }
 
   /**
@@ -245,7 +246,7 @@ export class TeacherMarksController {
     @CurrentUser() user: AuthenticatedUserContext,
     @Param('id') id: string,
     @Query('format') format: 'xlsx' | 'csv' = 'xlsx',
-    @Res() res: Response,
+    @Res({ passthrough: true }) res: Response,
   ) {
     const { buffer, fileName, mimeType } = await this.marksService.getImportTemplate(
       user.id,
@@ -256,10 +257,10 @@ export class TeacherMarksController {
     res.set({
       'Content-Type': mimeType,
       'Content-Disposition': `attachment; filename="${fileName}"`,
-      'Content-Length': buffer.length,
+      'Content-Length': buffer.length.toString(),
     });
 
-    res.end(buffer);
+    return new StreamableFile(buffer);
   }
 
   /**
