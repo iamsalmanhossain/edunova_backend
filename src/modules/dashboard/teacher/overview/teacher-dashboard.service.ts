@@ -69,7 +69,7 @@ export class TeacherDashboardService {
         shift: profile.shift as any,
         deletedAt: null,
         user: {
-          status: 'ACTIVE',
+          status: { in: ['ACTIVE', 'PENDING'] },
           deletedAt: null,
         },
       },
@@ -193,7 +193,7 @@ export class TeacherDashboardService {
       departmentId: profile.departmentId,
       shift: profile.shift as any,
       user: {
-        status: 'ACTIVE',
+        status: { in: ['ACTIVE', 'PENDING'] },
         deletedAt: null,
       },
       ...(targetSemester && { semester: targetSemester }),
