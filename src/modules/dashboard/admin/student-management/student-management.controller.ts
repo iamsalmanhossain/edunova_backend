@@ -8,7 +8,7 @@ import { StudentManagementService } from './student-management.service.js';
 import { QueryAdminStudentsDto } from './dto/query-admin-students.dto.js';
 import { UpdateUserProfileDto } from '../../../user/dto/update-user-profile.dto.js';
 
-@Controller('dashboard/admin')
+@Controller(['dashboard/admin', 'admin'])
 export class StudentManagementController {
   constructor(private readonly studentManagementService: StudentManagementService) {}
 

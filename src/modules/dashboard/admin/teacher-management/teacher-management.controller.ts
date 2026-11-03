@@ -22,7 +22,7 @@ import { UpdateUserProfileDto } from '../../../user/dto/update-user-profile.dto.
 import { AdminPolicy } from '../../../authorization/policies/admin.policy.js';
 import type { AuthenticatedUserContext } from '../../../auth/auth.constants.js';
 
-@Controller('dashboard/admin')
+@Controller(['dashboard/admin', 'admin'])
 export class TeacherManagementController {
   constructor(private readonly teacherManagementService: TeacherManagementService) {}
 
