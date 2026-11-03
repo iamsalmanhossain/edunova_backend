@@ -1,5 +1,7 @@
+import { Shift } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
+  IsEnum,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -24,4 +26,8 @@ export class GetAttendanceStudentsDto {
   @IsUUID('4', { message: 'subjectId must be a valid UUID' })
   @IsNotEmpty({ message: 'subjectId is required' })
   subjectId: string;
+
+  @IsEnum(Shift)
+  @IsOptional()
+  shift?: Shift;
 }
