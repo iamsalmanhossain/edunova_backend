@@ -5,6 +5,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  Patch,
   Post,
   Query,
 } from '@nestjs/common';
@@ -87,6 +88,19 @@ export class TeacherAttendanceController {
     @Param('sessionId') sessionId: string,
   ) {
     return this.attendanceService.getSessionById(user.id, sessionId);
+  }
+
+  /**
+   * 4b. Update Attendance Session Records (Present/Absent modification):
+   */
+  @Can(TeacherPolicy, 'teachClass')
+  @Patch('sessions/:sessionId')
+  async updateSession(
+    @CurrentUser() user: AuthenticatedUserContext,
+    @Param('sessionId') sessionId: string,
+    @Body() dto: { remarks?: string; records: { studentId: string; status: 'PRESENT' | 'ABSENT'; remarks?: string }[] },
+  ) {
+    return this.attendanceService.updateSession(user.id, sessionId, dto);
   }
 
   /**
