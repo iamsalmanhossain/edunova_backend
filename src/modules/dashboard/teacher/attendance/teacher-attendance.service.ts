@@ -194,7 +194,7 @@ export class TeacherAttendanceService {
 
     const sessionType = dto.type === 'LAB' ? 'PRACTICAL' : (dto.type || 'THEORY');
 
-    // 3. Prevent duplicate finalized session for same department, subject, semester, shift, date, and type
+    // 3. Check for existing finalized session for same department, subject, semester, shift, date, and type
     const existingSession = await this.prisma.attendanceSession.findFirst({
       where: {
         departmentId: profile.departmentId!,
@@ -206,12 +206,6 @@ export class TeacherAttendanceService {
         deletedAt: null,
       },
     });
-
-    if (existingSession) {
-      throw new ConflictException(
-        `Attendance for '${subject.name}' (${sessionType}, Semester ${dto.semester}, ${profile.shift}) on date ${dto.date} has already been submitted.`,
-      );
-    }
 
     // 4. Verify all student IDs belong to Teacher's authorized scope
     const eligibleStudents = await this.prisma.studentProfile.findMany({
@@ -248,26 +242,47 @@ export class TeacherAttendanceService {
       submittedIds.add(rec.studentId);
     }
 
-    // 5. Atomic transaction to create session and all records
+    // 5. Atomic transaction to create or update session and all records
     const session = await this.prisma.$transaction(async (tx) => {
-      const createdSession = await tx.attendanceSession.create({
-        data: {
-          instituteId: profile.instituteId,
-          departmentId: profile.departmentId!,
-          teacherId: profile.id,
-          subjectId: dto.subjectId,
-          semester: dto.semester,
-          shift: profile.shift as any,
-          type: sessionType as any,
-          date: sessionDate,
-          status: 'FINALIZED',
-          remarks: dto.remarks?.trim() || null,
-        },
-      });
+      let targetSessionId: string;
+
+      if (existingSession) {
+        // Update existing session
+        await tx.attendanceSession.update({
+          where: { id: existingSession.id },
+          data: {
+            teacherId: profile.id,
+            status: 'FINALIZED',
+            remarks: dto.remarks?.trim() || null,
+          },
+        });
+        targetSessionId = existingSession.id;
+
+        // Delete old records to update with new roll call
+        await tx.attendanceRecord.deleteMany({
+          where: { sessionId: existingSession.id },
+        });
+      } else {
+        const createdSession = await tx.attendanceSession.create({
+          data: {
+            instituteId: profile.instituteId,
+            departmentId: profile.departmentId!,
+            teacherId: profile.id,
+            subjectId: dto.subjectId,
+            semester: dto.semester,
+            shift: profile.shift as any,
+            type: sessionType as any,
+            date: sessionDate,
+            status: 'FINALIZED',
+            remarks: dto.remarks?.trim() || null,
+          },
+        });
+        targetSessionId = createdSession.id;
+      }
 
       await tx.attendanceRecord.createMany({
         data: dto.records.map((r) => ({
-          sessionId: createdSession.id,
+          sessionId: targetSessionId,
           studentId: r.studentId,
           status: r.status as any,
           remarks: r.remarks?.trim() || null,
@@ -275,7 +290,7 @@ export class TeacherAttendanceService {
       });
 
       return tx.attendanceSession.findUnique({
-        where: { id: createdSession.id },
+        where: { id: targetSessionId },
         include: {
           subject: { select: { id: true, name: true, code: true, semester: true } },
           _count: { select: { records: true } },
@@ -435,6 +450,74 @@ export class TeacherAttendanceService {
         },
       },
     };
+  }
+
+  /**
+   * Update an existing Attendance Session (e.g. modify student presence/absence)
+   */
+  async updateSession(
+    teacherUserId: string,
+    sessionId: string,
+    dto: { remarks?: string; records: { studentId: string; status: 'PRESENT' | 'ABSENT'; remarks?: string }[] },
+  ) {
+    const teacher = await this.getAuthorizedTeacher(teacherUserId);
+    const profile = teacher.teacherProfile!;
+
+    const session = await this.prisma.attendanceSession.findUnique({
+      where: { id: sessionId },
+    });
+
+    if (!session || session.deletedAt) {
+      throw new NotFoundException('Attendance session not found');
+    }
+
+    if (
+      session.instituteId !== profile.instituteId ||
+      session.departmentId !== profile.departmentId ||
+      session.shift !== profile.shift
+    ) {
+      throw new ForbiddenException(
+        'You are not authorized to update attendance for this session',
+      );
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      if (dto.remarks !== undefined) {
+        await tx.attendanceSession.update({
+          where: { id: sessionId },
+          data: { remarks: dto.remarks?.trim() || null },
+        });
+      }
+
+      if (dto.records && dto.records.length > 0) {
+        for (const rec of dto.records) {
+          const existingRec = await tx.attendanceRecord.findFirst({
+            where: { sessionId, studentId: rec.studentId },
+          });
+
+          if (existingRec) {
+            await tx.attendanceRecord.update({
+              where: { id: existingRec.id },
+              data: {
+                status: rec.status as any,
+                remarks: rec.remarks !== undefined ? rec.remarks?.trim() || null : undefined,
+              },
+            });
+          } else {
+            await tx.attendanceRecord.create({
+              data: {
+                sessionId,
+                studentId: rec.studentId,
+                status: rec.status as any,
+                remarks: rec.remarks?.trim() || null,
+              },
+            });
+          }
+        }
+      }
+
+      return this.getSessionById(teacherUserId, sessionId);
+    });
   }
 
   /**
