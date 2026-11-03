@@ -5,7 +5,7 @@ import type { AuthenticatedUserContext } from '../../../auth/auth.constants.js';
 import { StudentPolicy } from '../../../authorization/policies/student.policy.js';
 import { StudentDashboardService } from './student-dashboard.service.js';
 
-@Controller('dashboard/student')
+@Controller(['dashboard/student', 'student'])
 export class StudentDashboardController {
   constructor(private readonly studentDashboardService: StudentDashboardService) {}
 
