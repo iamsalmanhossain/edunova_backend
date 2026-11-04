@@ -8,7 +8,9 @@ import {
   Patch,
   Post,
   Query,
+  Res,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { CurrentUser } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
 import type { AuthenticatedUserContext } from '../../../auth/auth.constants.js';
@@ -110,5 +112,87 @@ export class TeacherAttendanceController {
   @Get('stats')
   async getTeacherStats(@CurrentUser() user: AuthenticatedUserContext) {
     return this.attendanceService.getTeacherStats(user.id);
+  }
+
+  /**
+   * 6. Date-wise Attendance Register (JSON Preview):
+   * Subject + Semester multi-date matrix with student-by-student presence counts
+   */
+  @Can(TeacherPolicy, 'teachClass')
+  @Get('register')
+  async getAttendanceRegister(
+    @CurrentUser() user: AuthenticatedUserContext,
+    @Query('subjectId') subjectId: string,
+    @Query('semester') semester?: number,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+  ) {
+    return this.attendanceService.getAttendanceRegisterData(user.id, {
+      subjectId,
+      semester,
+      startDate,
+      endDate,
+    });
+  }
+
+  /**
+   * 7. Download Date-wise Attendance Register PDF (Landscape)
+   */
+  @Can(TeacherPolicy, 'teachClass')
+  @Get('register/pdf')
+  async downloadAttendanceRegisterPdf(
+    @CurrentUser() user: AuthenticatedUserContext,
+    @Query('subjectId') subjectId: string,
+    @Query('semester') semester?: number,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+    @Query('download') download?: string,
+    @Res() res?: Response,
+  ) {
+    const { buffer, fileName } = await this.attendanceService.downloadAttendanceRegisterPdf(
+      user.id,
+      { subjectId, semester, startDate, endDate },
+    );
+    const disposition = download === 'true' ? 'attachment' : 'inline';
+    const safeFileName = fileName.replace(/[^a-zA-Z0-9_\-.]/g, '_');
+
+    res!.status(HttpStatus.OK);
+    res!.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `${disposition}; filename="${safeFileName}"; filename*="UTF-8''${encodeURIComponent(safeFileName)}"`,
+      'Content-Length': buffer.length.toString(),
+      'Cache-Control': 'private, max-age=0, must-revalidate',
+    });
+    return res!.end(buffer);
+  }
+
+  /**
+   * 8. Download Date-wise Attendance Register Excel (.xlsx)
+   */
+  @Can(TeacherPolicy, 'teachClass')
+  @Get('register/excel')
+  async downloadAttendanceRegisterExcel(
+    @CurrentUser() user: AuthenticatedUserContext,
+    @Query('subjectId') subjectId: string,
+    @Query('semester') semester?: number,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+    @Res() res?: Response,
+  ) {
+    const { buffer, fileName } = await this.attendanceService.downloadAttendanceRegisterExcel(
+      user.id,
+      { subjectId, semester, startDate, endDate },
+    );
+    const safeFileName = fileName.replace(/[^a-zA-Z0-9_\-.]/g, '_');
+
+    res!.status(HttpStatus.OK);
+    res!.set({
+      'Content-Type':
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Disposition': `attachment; filename="${safeFileName}"; filename*="UTF-8''${encodeURIComponent(safeFileName)}"`,
+      'Content-Length': buffer.length.toString(),
+      'Cache-Control': 'private, max-age=0, must-revalidate',
+    });
+    return res!.end(buffer);
   }
 }

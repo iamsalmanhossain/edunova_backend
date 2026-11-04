@@ -7,6 +7,7 @@ import {
   HttpStatus,
   Param,
   Post,
+  Query,
   Req,
 } from '@nestjs/common';
 import { CurrentUser, Public } from '@nestjs/authentication';
@@ -28,6 +29,16 @@ import type { AuthenticatedUserContext } from './auth.constants.js';
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
+
+  @Public()
+  @Get('check-roll')
+  async checkStudentRoll(
+    @Query('departmentId') departmentId: string,
+    @Query('shift') shift: string,
+    @Query('rollNo') rollNo: string,
+  ) {
+    return this.authService.checkStudentRoll(departmentId, shift, rollNo);
+  }
 
   @Public()
   @Throttle({ default: { limit: 5, ttl: 60000 } })

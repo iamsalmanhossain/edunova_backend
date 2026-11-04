@@ -32,6 +32,12 @@ import { ResultGuideService } from './teacher/marks/result-guide.service.js';
 import { StudentResultController } from './student/results/student-result.controller.js';
 import { StudentResultService } from './student/results/student-result.service.js';
 
+import { ClassDiaryController } from './diary/class-diary.controller.js';
+import { ClassDiaryService } from './diary/class-diary.service.js';
+
+import { PageGuideController } from './guide/page-guide.controller.js';
+import { PageGuideService } from './guide/page-guide.service.js';
+
 @Module({
   imports: [AuthModule, UserModule],
   controllers: [
@@ -45,6 +51,8 @@ import { StudentResultService } from './student/results/student-result.service.j
     StudentAttendanceController,
     TeacherMarksController,
     StudentResultController,
+    ClassDiaryController,
+    PageGuideController,
   ],
   providers: [
     StudentDashboardService,
@@ -57,6 +65,8 @@ import { StudentResultService } from './student/results/student-result.service.j
     TeacherMarksService,
     ResultGuideService,
     StudentResultService,
+    ClassDiaryService,
+    PageGuideService,
   ],
   exports: [
     StudentDashboardService,
@@ -69,6 +79,8 @@ import { StudentResultService } from './student/results/student-result.service.j
     TeacherMarksService,
     ResultGuideService,
     StudentResultService,
+    ClassDiaryService,
+    PageGuideService,
   ],
 })
 export class DashboardModule {}

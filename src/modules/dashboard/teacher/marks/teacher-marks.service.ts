@@ -29,6 +29,10 @@ import {
   generateClassResultPdf,
   generateStudentResultPdf,
 } from './utils/pdf-generator.util.js';
+import {
+  generateMasterOverviewPdf,
+  type SubjectMasterOverviewData,
+} from './utils/master-overview-pdf-generator.util.js';
 
 @Injectable()
 export class TeacherMarksService {
@@ -2186,5 +2190,217 @@ export class TeacherMarksService {
         session: s.session,
       })),
     };
+  }
+
+  /**
+   * 1-Click Subject Master Academic Overview
+   * Aggregates total classes held, attendance presence/absence, and all conducted exams with marks
+   */
+  async getSubjectMasterOverviewData(
+    teacherUserId: string,
+    subjectId: string,
+    requestedSemester?: number,
+  ): Promise<SubjectMasterOverviewData> {
+    const teacher = await this.getAuthorizedTeacher(teacherUserId);
+    const profile = teacher.teacherProfile!;
+
+    const subject = await this.prisma.subject.findUnique({
+      where: { id: subjectId },
+      include: { department: true },
+    });
+
+    if (!subject || subject.deletedAt) {
+      throw new NotFoundException('Selected subject not found');
+    }
+
+    if (subject.departmentId !== profile.departmentId) {
+      throw new BadRequestException('Selected subject does not belong to your department');
+    }
+
+    const effectiveSemester = requestedSemester ? Number(requestedSemester) : subject.semester;
+
+    // 1. Fetch Students
+    const students = await this.prisma.studentProfile.findMany({
+      where: {
+        departmentId: profile.departmentId,
+        shift: profile.shift as any,
+        semester: effectiveSemester,
+        deletedAt: null,
+        user: { deletedAt: null },
+      },
+      orderBy: { rollNo: 'asc' },
+      select: {
+        id: true,
+        rollNo: true,
+        user: { select: { name: true } },
+      },
+    });
+
+    // 2. Fetch Attendance Sessions and Attendance Records
+    const attendanceSessions = await this.prisma.attendanceSession.findMany({
+      where: {
+        departmentId: profile.departmentId,
+        shift: profile.shift as any,
+        semester: effectiveSemester,
+        subjectId: subject.id,
+        status: 'FINALIZED',
+        deletedAt: null,
+      },
+      include: {
+        records: {
+          select: {
+            studentId: true,
+            status: true,
+          },
+        },
+      },
+    });
+
+    const totalClassesHeld = attendanceSessions.length;
+
+    // 3. Fetch Exams Conducted for this Subject & Semester
+    const exams = await this.prisma.exam.findMany({
+      where: {
+        subjectId: subject.id,
+        semester: effectiveSemester,
+        departmentId: profile.departmentId,
+        deletedAt: null,
+      },
+      orderBy: { createdAt: 'asc' },
+      include: {
+        marks: {
+          where: { deletedAt: null },
+          select: {
+            studentId: true,
+            obtainedMarks: true,
+            percentage: true,
+            grade: true,
+            gradePoint: true,
+          },
+        },
+      },
+    });
+
+    const examSummaries = exams.map((e) => ({
+      examId: e.id,
+      examName: e.name,
+      examType: e.examType,
+      totalMarks: Number(e.totalMarks),
+    }));
+
+    // 4. Map students with both Attendance + Exam Marks
+    let totalAttendanceSum = 0;
+    let totalMarksPctSum = 0;
+    let activeMarksCount = 0;
+
+    const studentOverviews = students.map((st, idx) => {
+      // Attendance stats
+      let presCount = 0;
+      let absCount = 0;
+      for (const sess of attendanceSessions) {
+        const rec = sess.records.find((r) => r.studentId === st.id);
+        if (rec?.status === 'PRESENT') presCount++;
+        else absCount++;
+      }
+      const attdPct = totalClassesHeld > 0 ? Math.round((presCount / totalClassesHeld) * 1000) / 10 : 0;
+      totalAttendanceSum += attdPct;
+
+      // Exam marks
+      const examMarksRecord: Record<string, { obtainedMarks: number | null; percentage: number | null; grade: string | null }> = {};
+      let totalObt = 0;
+      let totalMax = 0;
+
+      for (const ex of exams) {
+        const mark = ex.marks.find((m) => m.studentId === st.id);
+        const maxM = Number(ex.totalMarks);
+        totalMax += maxM;
+
+        if (mark && mark.obtainedMarks !== null) {
+          const obt = Number(mark.obtainedMarks);
+          totalObt += obt;
+          examMarksRecord[ex.id] = {
+            obtainedMarks: obt,
+            percentage: mark.percentage !== null ? Number(mark.percentage) : null,
+            grade: mark.grade,
+          };
+        } else {
+          examMarksRecord[ex.id] = {
+            obtainedMarks: null,
+            percentage: null,
+            grade: null,
+          };
+        }
+      }
+
+      let overallPct = 0;
+      let overallGrade = 'N/A';
+      let overallGradePoint = 0;
+
+      if (totalMax > 0) {
+        overallPct = Math.round((totalObt / totalMax) * 1000) / 10;
+        const calc = calculateGrade(totalObt, totalMax);
+        overallGrade = calc.grade;
+        overallGradePoint = calc.gradePoint;
+        totalMarksPctSum += overallPct;
+        activeMarksCount++;
+      }
+
+      const remarks =
+        overallGrade === 'A+' || overallGrade === 'A'
+          ? 'Outstanding'
+          : overallGrade === 'F'
+            ? 'Needs Improvement'
+            : 'Satisfactory';
+
+      return {
+        sl: idx + 1,
+        studentId: st.id,
+        rollNo: st.rollNo || 'N/A',
+        studentName: st.user?.name || 'Unnamed Student',
+        totalClassesHeld,
+        totalPresent: presCount,
+        totalAbsent: absCount,
+        attendancePercentage: attdPct,
+        examMarks: examMarksRecord,
+        totalMarksObtained: totalObt,
+        totalMaxMarks: totalMax,
+        overallPercentage: overallPct,
+        overallGrade,
+        overallGradePoint,
+        remarks,
+      };
+    });
+
+    const classAvgAttendance = students.length > 0 ? Math.round((totalAttendanceSum / students.length) * 10) / 10 : 0;
+    const classAvgMarksPct = activeMarksCount > 0 ? Math.round((totalMarksPctSum / activeMarksCount) * 10) / 10 : 0;
+
+    return {
+      instituteName: profile.institute?.name || 'Edunova Institute',
+      departmentName: profile.department?.name || 'Academic Department',
+      semester: effectiveSemester,
+      shift: profile.shift || 'FIRST_SHIFT',
+      subjectName: subject.name,
+      subjectCode: subject.code,
+      teacherName: teacher.name,
+      totalClassesHeld,
+      classAvgAttendance,
+      classAvgMarksPct,
+      exams: examSummaries,
+      students: studentOverviews,
+    };
+  }
+
+  /**
+   * Generate 1-Click Subject Master Academic Overview PDF
+   */
+  async downloadSubjectMasterOverviewPdf(
+    teacherUserId: string,
+    subjectId: string,
+    requestedSemester?: number,
+  ) {
+    const data = await this.getSubjectMasterOverviewData(teacherUserId, subjectId, requestedSemester);
+    const buffer = await generateMasterOverviewPdf(data);
+    const fileName = `Master_Overview_${data.subjectCode}_Sem${data.semester}.pdf`;
+    return { buffer, fileName };
   }
 }

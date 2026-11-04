@@ -382,4 +382,55 @@ export class TeacherMarksController {
   ) {
     return this.marksService.confirmImport(user.id, id, dto);
   }
+
+  /**
+   * 13. Subject Master Overview (JSON Preview)
+   * 1-Click consolidated overview containing total classes, attendance counts, and all exams
+   */
+  @Can(TeacherPolicy, 'teachClass')
+  @Get('subject-overview')
+  async getSubjectMasterOverview(
+    @CurrentUser() user: AuthenticatedUserContext,
+    @Query('subjectId') subjectId: string,
+    @Query('semester') semester?: number,
+  ) {
+    if (!subjectId) {
+      throw new BadRequestException('subjectId query parameter is required');
+    }
+    return this.marksService.getSubjectMasterOverviewData(user.id, subjectId, semester);
+  }
+
+  /**
+   * 14. 1-Click Master Semester & Subject Overview PDF
+   * Complete Tabular PDF with Total Classes, Present/Absent, and All Exam Marks
+   */
+  @Can(TeacherPolicy, 'teachClass')
+  @Get('subject-overview/pdf')
+  async downloadSubjectMasterOverviewPdf(
+    @CurrentUser() user: AuthenticatedUserContext,
+    @Query('subjectId') subjectId: string,
+    @Query('semester') semester?: number,
+    @Query('download') download?: string,
+    @Res() res?: Response,
+  ) {
+    if (!subjectId) {
+      throw new BadRequestException('subjectId query parameter is required');
+    }
+    const { buffer, fileName } = await this.marksService.downloadSubjectMasterOverviewPdf(
+      user.id,
+      subjectId,
+      semester,
+    );
+    const disposition = download === 'true' ? 'attachment' : 'inline';
+    const safeFileName = fileName.replace(/[^a-zA-Z0-9_\-.]/g, '_');
+
+    res!.status(HttpStatus.OK);
+    res!.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `${disposition}; filename="${safeFileName}"; filename*="UTF-8''${encodeURIComponent(safeFileName)}"`,
+      'Content-Length': buffer.length.toString(),
+      'Cache-Control': 'private, max-age=0, must-revalidate',
+    });
+    return res!.end(buffer);
+  }
 }

@@ -11,6 +11,13 @@ import { GetAttendanceStudentsDto } from './dto/get-attendance-students.dto.js';
 import { CreateAttendanceSessionDto } from './dto/create-attendance-session.dto.js';
 import { QueryAttendanceHistoryDto } from './dto/query-attendance-history.dto.js';
 import { PreEnrollStudentsDto } from './dto/pre-enroll-students.dto.js';
+import {
+  type AttendanceRegisterData,
+  type AttendanceRegisterSessionInfo,
+  type AttendanceRegisterStudent,
+  generateAttendanceRegisterExcel,
+  generateAttendanceRegisterPdf,
+} from './utils/attendance-register-generator.util.js';
 
 @Injectable()
 export class TeacherAttendanceService {
@@ -710,5 +717,153 @@ export class TeacherAttendanceService {
         students: createdList,
       },
     };
+  }
+
+  /**
+   * Fetch complete multi-date Attendance Register matrix
+   */
+  async getAttendanceRegisterData(
+    teacherUserId: string,
+    query: { subjectId: string; semester?: number; startDate?: string; endDate?: string },
+  ): Promise<AttendanceRegisterData> {
+    const teacher = await this.getAuthorizedTeacher(teacherUserId);
+    const profile = teacher.teacherProfile!;
+
+    const subject = await this.prisma.subject.findUnique({
+      where: { id: query.subjectId },
+      include: { department: true },
+    });
+
+    if (!subject || subject.deletedAt) {
+      throw new NotFoundException('Selected subject not found');
+    }
+
+    if (subject.departmentId !== profile.departmentId) {
+      throw new BadRequestException('Selected subject does not belong to your authorized department');
+    }
+
+    const effectiveSemester = query.semester ? Number(query.semester) : subject.semester;
+
+    // Date filters
+    const dateFilter: Prisma.AttendanceSessionWhereInput = {
+      departmentId: profile.departmentId,
+      shift: profile.shift as any,
+      semester: effectiveSemester,
+      subjectId: subject.id,
+      status: 'FINALIZED',
+      deletedAt: null,
+    };
+
+    if (query.startDate || query.endDate) {
+      dateFilter.date = {
+        ...(query.startDate ? { gte: new Date(query.startDate) } : {}),
+        ...(query.endDate ? { lte: new Date(`${query.endDate}T23:59:59.999Z`) } : {}),
+      };
+    }
+
+    const sessions = await this.prisma.attendanceSession.findMany({
+      where: dateFilter,
+      orderBy: { date: 'asc' },
+      include: {
+        records: {
+          select: {
+            studentId: true,
+            status: true,
+          },
+        },
+      },
+    });
+
+    const students = await this.prisma.studentProfile.findMany({
+      where: {
+        departmentId: profile.departmentId,
+        shift: profile.shift as any,
+        semester: effectiveSemester,
+        deletedAt: null,
+        user: { deletedAt: null },
+      },
+      orderBy: { rollNo: 'asc' },
+      select: {
+        id: true,
+        rollNo: true,
+        user: { select: { name: true } },
+      },
+    });
+
+    const sessionInfoList: AttendanceRegisterSessionInfo[] = sessions.map((s) => ({
+      id: s.id,
+      dateStr: s.date.toISOString().split('T')[0],
+      type: s.type,
+    }));
+
+    // Build per-student records
+    const studentList: AttendanceRegisterStudent[] = students.map((st) => {
+      const statuses: Record<string, string> = {};
+      let totalPresent = 0;
+      let totalAbsent = 0;
+
+      for (const s of sessions) {
+        const record = s.records.find((r) => r.studentId === st.id);
+        const status = record?.status || 'ABSENT';
+        statuses[s.id] = status;
+        statuses[s.date.toISOString().split('T')[0]] = status;
+
+        if (status === 'PRESENT') {
+          totalPresent += 1;
+        } else if (status === 'ABSENT') {
+          totalAbsent += 1;
+        }
+      }
+
+      const totalHeld = sessions.length;
+      const percentage = totalHeld > 0 ? Math.round((totalPresent / totalHeld) * 1000) / 10 : 0;
+
+      return {
+        studentId: st.id,
+        rollNo: st.rollNo || 'N/A',
+        name: st.user?.name || 'Unnamed Student',
+        statuses,
+        totalPresent,
+        totalAbsent,
+        percentage,
+      };
+    });
+
+    return {
+      instituteName: profile.institute?.name || 'Edunova Institute',
+      departmentName: profile.department?.name || 'Department',
+      subjectName: subject.name,
+      subjectCode: subject.code,
+      semester: effectiveSemester,
+      shift: profile.shift || 'FIRST_SHIFT',
+      startDate: query.startDate,
+      endDate: query.endDate,
+      teacherName: teacher.name,
+      sessions: sessionInfoList,
+      students: studentList,
+      totalHeld: sessions.length,
+    };
+  }
+
+  async downloadAttendanceRegisterPdf(
+    teacherUserId: string,
+    query: { subjectId: string; semester?: number; startDate?: string; endDate?: string },
+  ) {
+    const data = await this.getAttendanceRegisterData(teacherUserId, query);
+    const buffer = await generateAttendanceRegisterPdf(data);
+    const dateRange = query.startDate && query.endDate ? `_${query.startDate}_to_${query.endDate}` : '';
+    const fileName = `Attendance_Register_${data.subjectCode}_Sem${data.semester}${dateRange}.pdf`;
+    return { buffer, fileName };
+  }
+
+  async downloadAttendanceRegisterExcel(
+    teacherUserId: string,
+    query: { subjectId: string; semester?: number; startDate?: string; endDate?: string },
+  ) {
+    const data = await this.getAttendanceRegisterData(teacherUserId, query);
+    const buffer = generateAttendanceRegisterExcel(data);
+    const dateRange = query.startDate && query.endDate ? `_${query.startDate}_to_${query.endDate}` : '';
+    const fileName = `Attendance_Register_${data.subjectCode}_Sem${data.semester}${dateRange}.xlsx`;
+    return { buffer, fileName };
   }
 }

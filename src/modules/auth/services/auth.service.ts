@@ -278,6 +278,41 @@ export class AuthService {
   }
 
   /**
+   * Check if a student roll is already enrolled or pre-enrolled
+   */
+  async checkStudentRoll(departmentId: string, shift: string, rollNo: string) {
+    if (!departmentId || !rollNo) {
+      return { exists: false, isClaimed: false };
+    }
+    const normalizedShift =
+      shift === 'FIRST' ? 'FIRST_SHIFT' : shift === 'SECOND' ? 'SECOND_SHIFT' : shift;
+
+    const studentProfile = await this.prisma.studentProfile.findFirst({
+      where: {
+        departmentId,
+        shift: normalizedShift as any,
+        rollNo: rollNo.trim(),
+        deletedAt: null,
+      },
+      include: {
+        department: { select: { id: true, name: true, code: true } },
+      },
+    });
+
+    if (!studentProfile) {
+      return { exists: false, isClaimed: false };
+    }
+
+    return {
+      exists: true,
+      isClaimed: studentProfile.isClaimed,
+      rollNo: studentProfile.rollNo,
+      department: studentProfile.department,
+      shift: studentProfile.shift,
+    };
+  }
+
+  /**
    * Claim and activate a pre-enrolled student account (created by a teacher or administrator)
    */
   async claimStudentAccount(

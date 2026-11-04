@@ -6,7 +6,7 @@ import { PrismaService } from '../../../../core/prisma/prisma.service.js';
 export class StudentDashboardService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async getOverview(studentUserId: string) {
+  async getOverview(studentUserId: string, requestedSemester?: number) {
     const user = await this.prisma.user.findUnique({
       where: { id: studentUserId },
       include: {
@@ -28,12 +28,15 @@ export class StudentDashboardService {
       throw new NotFoundException('Student profile not found');
     }
 
-    // 1. Subjects in current semester
-    const enrolledSubjects = profile.departmentId && profile.semester
+    const activeSemester = requestedSemester ? Number(requestedSemester) : profile.semester;
+    const targetSemester = activeSemester ?? undefined;
+
+    // 1. Subjects in active semester
+    const enrolledSubjects = profile.departmentId && targetSemester != null
       ? await this.prisma.subject.findMany({
           where: {
             departmentId: profile.departmentId,
-            semester: profile.semester,
+            semester: targetSemester,
             deletedAt: null,
           },
           select: { id: true, name: true, code: true, credit: true },
@@ -41,16 +44,16 @@ export class StudentDashboardService {
         })
       : [];
 
-    // 2. Attendance Summary
+    // 2. Attendance Summary strictly isolated to active semester
     let totalEligibleSessions = 0;
     let totalPresentSessions = 0;
 
-    if (profile.departmentId && profile.semester && profile.shift) {
+    if (profile.departmentId && targetSemester != null && profile.shift) {
       totalEligibleSessions = await this.prisma.attendanceSession.count({
         where: {
           departmentId: profile.departmentId,
           shift: profile.shift as any,
-          semester: profile.semester,
+          semester: targetSemester,
           status: 'FINALIZED',
           deletedAt: null,
         },
@@ -61,6 +64,7 @@ export class StudentDashboardService {
           studentId: profile.id,
           status: 'PRESENT',
           session: {
+            semester: targetSemester,
             status: 'FINALIZED',
             deletedAt: null,
           },
@@ -73,13 +77,14 @@ export class StudentDashboardService {
         ? Math.round((totalPresentSessions / totalEligibleSessions) * 1000) / 10
         : 0;
 
-    // 3. Results / Marks Summary
+    // 3. Results / Marks Summary strictly isolated to active semester
     const marks = await this.prisma.studentMark.findMany({
       where: {
         studentId: profile.id,
         status: ResultPublicationStatus.PUBLISHED,
         deletedAt: null,
         exam: {
+          ...(targetSemester != null ? { semester: targetSemester } : {}),
           deletedAt: null,
           status: ResultPublicationStatus.PUBLISHED,
         },
@@ -99,11 +104,12 @@ export class StudentDashboardService {
     const passedCount = marks.filter((m) => m.grade !== 'F').length;
     const failedCount = marks.length - passedCount;
 
-    // 4. Recent Attendance Records (Last 5)
+    // 4. Recent Attendance Records in active semester (Last 5)
     const recentAttendance = await this.prisma.attendanceRecord.findMany({
       where: {
         studentId: profile.id,
         session: {
+          ...(targetSemester != null ? { semester: targetSemester } : {}),
           status: 'FINALIZED',
           deletedAt: null,
         },
@@ -124,7 +130,38 @@ export class StudentDashboardService {
       },
     });
 
+    // 5. Discover all historical semesters for archive switching
+    const [attendanceSemesters, markSemesters] = await Promise.all([
+      this.prisma.attendanceSession.findMany({
+        where: {
+          records: { some: { studentId: profile.id } },
+          deletedAt: null,
+        },
+        select: { semester: true },
+        distinct: ['semester'],
+      }),
+      this.prisma.exam.findMany({
+        where: {
+          studentMarks: { some: { studentId: profile.id, deletedAt: null } },
+          deletedAt: null,
+        },
+        select: { semester: true },
+        distinct: ['semester'],
+      }),
+    ]);
+
+    const semSet = new Set<number>();
+    if (profile.semester) semSet.add(profile.semester);
+    attendanceSemesters.forEach((s) => semSet.add(s.semester));
+    markSemesters.forEach((s) => semSet.add(s.semester));
+    const availableSemesters = Array.from(semSet).sort((a, b) => a - b);
+
     return {
+      currentSemester: profile.semester,
+      viewingSemester: activeSemester,
+      isCurrentSemester: activeSemester === profile.semester,
+      isFreshSemester: activeSemester === profile.semester && totalEligibleSessions === 0 && marks.length === 0,
+      availableSemesters,
       student: {
         id: profile.id,
         userId: user.id,

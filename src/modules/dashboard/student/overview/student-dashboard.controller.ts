@@ -1,4 +1,4 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Query } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
 import type { AuthenticatedUserContext } from '../../../auth/auth.constants.js';
@@ -11,7 +11,10 @@ export class StudentDashboardController {
 
   @Can(StudentPolicy, 'readProfile')
   @Get('overview')
-  async getOverview(@CurrentUser() user: AuthenticatedUserContext) {
-    return this.studentDashboardService.getOverview(user.id);
+  async getOverview(
+    @CurrentUser() user: AuthenticatedUserContext,
+    @Query('semester') semester?: number,
+  ) {
+    return this.studentDashboardService.getOverview(user.id, semester);
   }
 }
