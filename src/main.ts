@@ -40,6 +40,14 @@ async function bootstrap() {
     credentials: true,
   });
 
+  // 2b. Query Token Adapter (Allows direct browser PDF/Excel downloads via ?token=...)
+  app.use((req: any, _res: any, next: any) => {
+    if (!req.headers.authorization && req.query && typeof req.query.token === 'string') {
+      req.headers.authorization = `Bearer ${req.query.token.trim()}`;
+    }
+    next();
+  });
+
   // 3. Global Request Validation Pipe
   app.useGlobalPipes(
     new ValidationPipe({
