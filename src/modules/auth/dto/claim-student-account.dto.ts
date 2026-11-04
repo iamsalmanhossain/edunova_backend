@@ -14,10 +14,10 @@ export class ClaimStudentAccountDto {
   departmentId: string;
 
   @IsNotEmpty({ message: 'Shift is required' })
-  @IsEnum(['FIRST_SHIFT', 'SECOND_SHIFT'], {
-    message: 'Shift must be FIRST_SHIFT or SECOND_SHIFT',
+  @IsEnum(['FIRST_SHIFT', 'SECOND_SHIFT', 'FIRST', 'SECOND'], {
+    message: 'Shift must be FIRST_SHIFT, SECOND_SHIFT, FIRST, or SECOND',
   })
-  shift: 'FIRST_SHIFT' | 'SECOND_SHIFT';
+  shift: 'FIRST_SHIFT' | 'SECOND_SHIFT' | 'FIRST' | 'SECOND';
 
   @IsNotEmpty({ message: 'Roll number is required' })
   @IsString({ message: 'Roll number must be a string' })

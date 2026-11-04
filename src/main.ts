@@ -12,7 +12,12 @@ async function bootstrap() {
   app.getHttpAdapter().getInstance().set('trust proxy', 1);
 
   // 1. Security Headers (Helmet)
-  app.use(helmet());
+  app.use(
+    helmet({
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
+      contentSecurityPolicy: false, // Allows cross-origin PDF viewer and spreadsheet downloads
+    }),
+  );
 
   // 2. CORS Allowlist
   const allowedOrigins = configService.get<string[]>('corsOrigins', ['http://localhost:3000']);

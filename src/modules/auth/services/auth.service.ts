@@ -287,11 +287,18 @@ export class AuthService {
   ) {
     const email = dto.email.trim().toLowerCase();
 
+    const normalizedShift =
+      (dto.shift as string) === 'FIRST'
+        ? 'FIRST_SHIFT'
+        : (dto.shift as string) === 'SECOND'
+          ? 'SECOND_SHIFT'
+          : dto.shift;
+
     // 1. Look up student profile by department, shift, rollNo
     const studentProfile = await this.prisma.studentProfile.findFirst({
       where: {
         departmentId: dto.departmentId,
-        shift: dto.shift as any,
+        shift: normalizedShift as any,
         rollNo: dto.rollNo.trim(),
         deletedAt: null,
       },

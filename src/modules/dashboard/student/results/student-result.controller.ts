@@ -1,4 +1,4 @@
-import { Controller, Get, Param, Query, Res, StreamableFile } from '@nestjs/common';
+import { Controller, Get, Param, Query, Res, HttpCode, HttpStatus } from '@nestjs/common';
 import type { Response } from 'express';
 import { CurrentUser } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
@@ -41,20 +41,27 @@ export class StudentResultController {
    */
   @Can(StudentPolicy, 'readProfile')
   @Get(':examId/pdf')
+  @HttpCode(HttpStatus.OK)
   async downloadMyResultPdf(
     @CurrentUser() user: AuthenticatedUserContext,
     @Param('examId') examId: string,
     @Query('download') download: string | undefined,
-    @Res({ passthrough: true }) res: Response,
+    @Res() res: Response,
   ) {
-    const pdfBuffer = await this.studentResultService.downloadMyResultPdf(user.id, examId);
+    const { buffer, fileName } = await this.studentResultService.downloadMyResultPdf(
+      user.id,
+      examId,
+    );
     const disposition = download === 'true' ? 'attachment' : 'inline';
+    const safeFileName = fileName.replace(/[^a-zA-Z0-9_\-.]/g, '_');
+
+    res.status(HttpStatus.OK);
     res.set({
       'Content-Type': 'application/pdf',
-      'Content-Disposition': `${disposition}; filename="My_Result_${examId}.pdf"`,
-      'Content-Length': pdfBuffer.length.toString(),
+      'Content-Disposition': `${disposition}; filename="${safeFileName}"; filename*="UTF-8''${encodeURIComponent(safeFileName)}"`,
+      'Content-Length': buffer.length.toString(),
       'Cache-Control': 'private, max-age=0, must-revalidate',
     });
-    return new StreamableFile(pdfBuffer);
+    return res.end(buffer);
   }
 }

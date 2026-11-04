@@ -70,18 +70,6 @@ export async function generateStudentResultPdf(data: StudentResultPdfData): Prom
 
       doc.on('data', (chunk) => buffers.push(chunk));
       doc.on('end', () => {
-        // Page numbering
-        const range = doc.bufferedPageRange();
-        for (let i = range.start; i < range.start + range.count; i++) {
-          doc.switchToPage(i);
-          doc.fontSize(7.5).fillColor('#94a3b8').font('Helvetica')
-            .text(
-              `Page ${i + 1} of ${range.count} | Official Academic Record | Edunova IMS`,
-              36,
-              800,
-              { align: 'center', width: 523 },
-            );
-        }
         resolve(Buffer.concat(buffers));
       });
       doc.on('error', (err) => reject(err));
@@ -230,6 +218,19 @@ export async function generateStudentResultPdf(data: StudentResultPdfData): Prom
       doc.text(`Course Teacher (${data.teacherName})`, leftX + 20, sigTop + 6, { width: 150, align: 'center' });
       doc.text('Head of Department / Controller', leftX + 350, sigTop + 6, { width: 150, align: 'center' });
 
+      // Page numbering across all pages before document finalization
+      const range = doc.bufferedPageRange();
+      for (let i = range.start; i < range.start + range.count; i++) {
+        doc.switchToPage(i);
+        doc.fontSize(7.5).fillColor('#94a3b8').font('Helvetica')
+          .text(
+            `Page ${i + 1} of ${range.count} | Official Academic Record | Edunova IMS`,
+            36,
+            778,
+            { align: 'center', width: 523, lineBreak: false },
+          );
+      }
+
       doc.end();
     } catch (err) {
       reject(err);
@@ -253,18 +254,6 @@ export async function generateClassResultPdf(data: ClassResultPdfData): Promise<
 
       doc.on('data', (chunk) => buffers.push(chunk));
       doc.on('end', () => {
-        // Automatic Page Numbering across all pages
-        const range = doc.bufferedPageRange();
-        for (let i = range.start; i < range.start + range.count; i++) {
-          doc.switchToPage(i);
-          doc.fontSize(7.5).fillColor('#94a3b8').font('Helvetica')
-            .text(
-              `Page ${i + 1} of ${range.count} | ${data.subjectName} (${data.subjectCode}) | Edunova Academic Management System`,
-              36,
-              800,
-              { align: 'center', width: 523 },
-            );
-        }
         resolve(Buffer.concat(buffers));
       });
       doc.on('error', (err) => reject(err));
@@ -387,9 +376,20 @@ export async function generateClassResultPdf(data: ClassResultPdfData): Promise<
       drawTableHeader(currentY);
       currentY += 22;
 
+      if (data.records.length === 0) {
+        doc.rect(leftX, currentY, pageWidth, 28).fill('#f8fafc');
+        doc.strokeColor('#e2e8f0').lineWidth(0.5).rect(leftX, currentY, pageWidth, 28).stroke();
+        doc.fillColor('#64748b').font('Helvetica-Oblique').fontSize(9)
+          .text('No student marks records entered for this examination yet.', leftX, currentY + 9, {
+            width: pageWidth,
+            align: 'center',
+          });
+        currentY += 28;
+      }
+
       data.records.forEach((r, idx) => {
-        // Page break if row reaches footer area
-        if (currentY > 750) {
+        // Page break if row reaches footer area (keep ample clearance for page footer at 778)
+        if (currentY > 740) {
           doc.addPage();
           drawHeader();
           currentY = tableTop;
@@ -450,6 +450,19 @@ export async function generateClassResultPdf(data: ClassResultPdfData): Promise<
 
         currentY += rowHeight;
       });
+
+      // Automatic Page Numbering across all pages before document finalization
+      const range = doc.bufferedPageRange();
+      for (let i = range.start; i < range.start + range.count; i++) {
+        doc.switchToPage(i);
+        doc.fontSize(7.5).fillColor('#94a3b8').font('Helvetica')
+          .text(
+            `Page ${i + 1} of ${range.count} | ${data.subjectName} (${data.subjectCode}) | Edunova Academic Management System`,
+            36,
+            778,
+            { align: 'center', width: 523, lineBreak: false },
+          );
+      }
 
       doc.end();
     } catch (err) {

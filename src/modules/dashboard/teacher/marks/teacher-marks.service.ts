@@ -1350,7 +1350,7 @@ export class TeacherMarksService {
       studentId: s.id,
     }));
 
-    const buffer = generateTemplate(studentRows, exam.totalMarks, format);
+    const buffer = await generateTemplate(studentRows, exam.totalMarks, format);
     const extension = format === 'csv' ? 'csv' : 'xlsx';
     const mimeType =
       format === 'csv'
@@ -1683,7 +1683,10 @@ export class TeacherMarksService {
   /**
    * 10. Download Class Result PDF
    */
-  async downloadClassResultPdf(teacherUserId: string, examId: string): Promise<Buffer> {
+  async downloadClassResultPdf(
+    teacherUserId: string,
+    examId: string,
+  ): Promise<{ buffer: Buffer; fileName: string }> {
     const teacherUser = await this.getAuthorizedTeacher(teacherUserId);
     const teacherProfile = teacherUser.teacherProfile!;
 
@@ -1767,7 +1770,7 @@ export class TeacherMarksService {
       };
     });
 
-    return generateClassResultPdf({
+    const buffer = await generateClassResultPdf({
       instituteName: exam.institute.name,
       departmentName: exam.department.name,
       semester: exam.semester,
@@ -1783,6 +1786,18 @@ export class TeacherMarksService {
       teacherName: exam.teacher?.user?.name || teacherUser.name || 'Faculty Instructor',
       records,
     });
+
+    const cleanSubjectName = (exam.subject.name || exam.subject.code || 'Subject')
+      .trim()
+      .replace(/[^a-zA-Z0-9_\-\s]/g, '')
+      .replace(/\s+/g, '_');
+    const cleanExamName = (exam.name || 'Exam')
+      .trim()
+      .replace(/[^a-zA-Z0-9_\-\s]/g, '')
+      .replace(/\s+/g, '_');
+    const fileName = `${cleanSubjectName}_${cleanExamName}_Class_Result.pdf`;
+
+    return { buffer, fileName };
   }
 
   /**
@@ -1792,7 +1807,7 @@ export class TeacherMarksService {
     teacherUserId: string,
     examId: string,
     studentId: string,
-  ): Promise<Buffer> {
+  ): Promise<{ buffer: Buffer; fileName: string }> {
     const teacherUser = await this.getAuthorizedTeacher(teacherUserId);
     const teacherProfile = teacherUser.teacherProfile!;
 
@@ -1841,7 +1856,7 @@ export class TeacherMarksService {
       throw new NotFoundException('No marks entered for this student yet');
     }
 
-    return generateStudentResultPdf({
+    const buffer = await generateStudentResultPdf({
       instituteName: exam.institute.name,
       studentName: student.user.name,
       rollNo: student.rollNo || '-',
@@ -1864,6 +1879,22 @@ export class TeacherMarksService {
       publishedAt: exam.publishedAt,
       teacherName: exam.teacher?.user?.name || teacherUser.name || 'Faculty Instructor',
     });
+
+    const cleanStudentName = (student.user.name || 'Student')
+      .trim()
+      .replace(/[^a-zA-Z0-9_\-\s]/g, '')
+      .replace(/\s+/g, '_');
+    const cleanSubjectName = (exam.subject.name || exam.subject.code || 'Subject')
+      .trim()
+      .replace(/[^a-zA-Z0-9_\-\s]/g, '')
+      .replace(/\s+/g, '_');
+    const cleanExamName = (exam.name || 'Exam')
+      .trim()
+      .replace(/[^a-zA-Z0-9_\-\s]/g, '')
+      .replace(/\s+/g, '_');
+    const fileName = `${cleanSubjectName}_${cleanExamName}_${cleanStudentName}_Transcript.pdf`;
+
+    return { buffer, fileName };
   }
 
   /**
@@ -1955,7 +1986,7 @@ export class TeacherMarksService {
       };
     });
 
-    const buffer = generateClassResultExcel(
+    const buffer = await generateClassResultExcel(
       {
         examName: exam.name,
         examType: exam.examType,
@@ -1969,11 +2000,20 @@ export class TeacherMarksService {
         passMarks: exam.passMarks,
         instituteName: exam.institute.name,
         status: exam.status,
+        teacherName: teacherUser.name || 'Faculty Instructor',
       },
       records,
     );
 
-    const fileName = `Result_${exam.subject.code}_Sem${exam.semester}_${exam.session}.xlsx`;
+    const cleanSubjectName = (exam.subject.name || exam.subject.code || 'Subject')
+      .trim()
+      .replace(/[^a-zA-Z0-9_\-\s]/g, '')
+      .replace(/\s+/g, '_');
+    const cleanExamName = (exam.name || 'Exam')
+      .trim()
+      .replace(/[^a-zA-Z0-9_\-\s]/g, '')
+      .replace(/\s+/g, '_');
+    const fileName = `${cleanSubjectName}_${cleanExamName}_Class_Result.xlsx`;
     return { buffer, fileName };
   }
 

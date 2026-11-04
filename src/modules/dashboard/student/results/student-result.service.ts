@@ -188,7 +188,10 @@ export class StudentResultService {
   /**
    * 3. Download Student's Own Published Result PDF
    */
-  async downloadMyResultPdf(studentUserId: string, examId: string): Promise<Buffer> {
+  async downloadMyResultPdf(
+    studentUserId: string,
+    examId: string,
+  ): Promise<{ buffer: Buffer; fileName: string }> {
     const student = await this.getAuthorizedStudent(studentUserId);
 
     const mark = await this.prisma.studentMark.findFirst({
@@ -222,7 +225,7 @@ export class StudentResultService {
       );
     }
 
-    return generateStudentResultPdf({
+    const buffer = await generateStudentResultPdf({
       instituteName: mark.exam.institute.name,
       instituteAddress: mark.exam.institute.address || undefined,
       studentName: student.user.name,
@@ -244,7 +247,19 @@ export class StudentResultService {
       remarks: mark.remarks || undefined,
       status: mark.status,
       publishedAt: mark.exam.publishedAt,
-      teacherName: mark.exam.teacher.user.name,
+      teacherName: mark.exam.teacher?.user?.name || 'Faculty Instructor',
     });
+
+    const cleanSubjectName = (mark.exam.subject?.name || mark.exam.subject?.code || 'Subject')
+      .trim()
+      .replace(/[^a-zA-Z0-9_\-\s]/g, '')
+      .replace(/\s+/g, '_');
+    const cleanExamName = (mark.exam.name || 'Exam')
+      .trim()
+      .replace(/[^a-zA-Z0-9_\-\s]/g, '')
+      .replace(/\s+/g, '_');
+    const fileName = `${cleanSubjectName}_${cleanExamName}_Transcript.pdf`;
+
+    return { buffer, fileName };
   }
 }
