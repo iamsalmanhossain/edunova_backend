@@ -13,6 +13,7 @@ import { CurrentUser } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
 import type { AuthenticatedUserContext } from '../../auth/auth.constants.js';
 import { TeacherPolicy } from '../../authorization/policies/teacher.policy.js';
+import { StudentPolicy } from '../../authorization/policies/student.policy.js';
 import { ClassDiaryService } from './class-diary.service.js';
 import { CreateDiaryEntryDto } from './dto/create-diary-entry.dto.js';
 
@@ -62,6 +63,7 @@ export class ClassDiaryController {
    * 4. Student views their class diary & lecture notes
    * Scoped to student's department, shift, semester
    */
+  @Can(StudentPolicy, 'readProfile')
   @Get('student/diary')
   async getStudentDiary(
     @CurrentUser() user: AuthenticatedUserContext,
@@ -74,8 +76,10 @@ export class ClassDiaryController {
    * 5. Smart Upcoming Exam & Class Test Reminders
    * Returns countdown, urgent status (2 days or less), and syllabus for teacher & student
    */
+  @Can.Anyone()
   @Get('reminders')
   async getReminders(@CurrentUser() user: AuthenticatedUserContext) {
     return this.diaryService.getUpcomingReminders(user.id, user.role);
   }
 }
+
