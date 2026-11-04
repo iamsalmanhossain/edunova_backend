@@ -1,7 +1,6 @@
 import { Type } from 'class-transformer';
 import { IsEnum, IsInt, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator';
 import { AccountStatusDto } from '../../teacher-management/dto/user-status.dto.js';
-import { ShiftDto } from '../../../../auth/dto/student-register.dto.js';
 
 export class QueryAdminStudentsDto {
   @IsOptional()
@@ -37,8 +36,8 @@ export class QueryAdminStudentsDto {
   semester?: number;
 
   @IsOptional()
-  @IsEnum(ShiftDto)
-  shift?: ShiftDto;
+  @IsString()
+  shift?: string;
 
   @IsOptional()
   @IsString()

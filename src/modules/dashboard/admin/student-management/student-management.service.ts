@@ -51,6 +51,13 @@ export class StudentManagementService {
       targetDept = subject.departmentId;
     }
 
+    const normalizedShift =
+      query.shift === ('FIRST' as any) || query.shift === ('FIRST_SHIFT' as any)
+        ? 'FIRST_SHIFT'
+        : query.shift === ('SECOND' as any) || query.shift === ('SECOND_SHIFT' as any)
+          ? 'SECOND_SHIFT'
+          : query.shift;
+
     const where: any = {
       role: 'STUDENT',
       deletedAt: null,
@@ -60,7 +67,7 @@ export class StudentManagementService {
         ...(targetInstitute && { instituteId: targetInstitute }),
         ...(targetDept && { departmentId: targetDept }),
         ...(targetSemester && { semester: targetSemester }),
-        ...(query.shift && { shift: query.shift as any }),
+        ...(normalizedShift && { shift: normalizedShift as any }),
         ...(query.session && { session: { contains: query.session, mode: 'insensitive' } }),
         ...(query.rollNo && { rollNo: { contains: query.rollNo, mode: 'insensitive' } }),
       },

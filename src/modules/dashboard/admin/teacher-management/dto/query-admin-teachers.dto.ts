@@ -1,7 +1,6 @@
 import { Type } from 'class-transformer';
 import { IsEnum, IsInt, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator';
 import { AccountStatusDto } from './user-status.dto.js';
-import { ShiftDto } from '../../../../auth/dto/student-register.dto.js';
 
 export enum TeacherApprovalFilterDto {
   PENDING = 'PENDING',
@@ -40,8 +39,8 @@ export class QueryAdminTeachersDto {
   departmentId?: string;
 
   @IsOptional()
-  @IsEnum(ShiftDto)
-  shift?: ShiftDto;
+  @IsString()
+  shift?: string;
 
   @IsOptional()
   @IsUUID('4')

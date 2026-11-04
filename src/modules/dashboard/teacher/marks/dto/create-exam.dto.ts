@@ -54,4 +54,8 @@ export class CreateExamDto {
   @IsString()
   @IsOptional()
   remarks?: string;
+
+  @IsOptional()
+  @IsString()
+  shift?: string;
 }

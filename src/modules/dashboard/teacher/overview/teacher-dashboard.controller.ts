@@ -36,4 +36,21 @@ export class TeacherDashboardController {
   ) {
     return this.teacherDashboardService.getStudents(user.id, query);
   }
+
+  /**
+   * Teacher Subjects Directory:
+   * Returns subjects belonging to Teacher's department, optionally filtered by semester.
+   */
+  @Can(TeacherPolicy, 'teachClass')
+  @Get('subjects')
+  async getSubjects(
+    @CurrentUser() user: AuthenticatedUserContext,
+    @Query('semester') semester?: string,
+    @Query('search') search?: string,
+  ) {
+    return this.teacherDashboardService.getSubjects(user.id, {
+      semester: semester ? parseInt(semester, 10) : undefined,
+      search,
+    });
+  }
 }

@@ -66,6 +66,10 @@ export class CreateAttendanceSessionDto {
   @MaxLength(255)
   remarks?: string;
 
+  @IsOptional()
+  @IsString()
+  shift?: string;
+
   @IsArray()
   @ArrayMinSize(1, { message: 'records must contain at least one student attendance record' })
   @ValidateNested({ each: true })

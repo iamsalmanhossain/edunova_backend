@@ -271,4 +271,56 @@ export class TeacherDashboardService {
       },
     };
   }
+
+  /**
+   * Filter Subjects by Semester for Teacher's Department
+   */
+  async getSubjects(
+    teacherUserId: string,
+    query: { semester?: number; search?: string },
+  ) {
+    const teacherUser = await this.getAuthorizedTeacher(teacherUserId);
+    const profile = teacherUser.teacherProfile!;
+
+    const semester = query.semester ? Number(query.semester) : undefined;
+    const search = query.search?.trim();
+
+    const where: Prisma.SubjectWhereInput = {
+      departmentId: profile.departmentId!,
+      deletedAt: null,
+      ...(semester ? { semester } : {}),
+      ...(search
+        ? {
+            OR: [
+              { name: { contains: search, mode: 'insensitive' as const } },
+              { code: { contains: search, mode: 'insensitive' as const } },
+            ],
+          }
+        : {}),
+    };
+
+    const subjects = await this.prisma.subject.findMany({
+      where,
+      orderBy: [{ semester: 'asc' }, { code: 'asc' }],
+      select: {
+        id: true,
+        name: true,
+        code: true,
+        semester: true,
+        credit: true,
+      },
+    });
+
+    return {
+      success: true,
+      department: {
+        id: profile.department!.id,
+        name: profile.department!.name,
+        code: profile.department!.code,
+      },
+      semester: semester || null,
+      total: subjects.length,
+      data: subjects,
+    };
+  }
 }

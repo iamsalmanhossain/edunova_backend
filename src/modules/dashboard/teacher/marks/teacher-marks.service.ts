@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
-import { ExamType, ResultPublicationStatus } from '@prisma/client';
+import { ExamType, ResultPublicationStatus, Shift } from '@prisma/client';
 import * as XLSX from 'xlsx';
 import { PrismaService } from '../../../../core/prisma/prisma.service.js';
 import { AuditService } from '../../../../core/audit/audit.service.js';
@@ -93,21 +93,22 @@ export class TeacherMarksService {
     const teacherUser = await this.getAuthorizedTeacher(teacherUserId);
     const teacherProfile = teacherUser.teacherProfile!;
 
-    // 1. Validate subject belongs to teacher's department and semester
+    // 1. Validate subject belongs to teacher's department
     const subject = await this.prisma.subject.findFirst({
       where: {
         id: dto.subjectId,
         departmentId: teacherProfile.departmentId,
-        semester: dto.semester,
         deletedAt: null,
       },
     });
 
     if (!subject) {
       throw new BadRequestException(
-        `Subject not found or does not belong to your department (${teacherProfile.department.name}) and Semester ${dto.semester}`,
+        `Subject not found or does not belong to your department (${teacherProfile.department.name})`,
       );
     }
+
+    const effectiveSemester = dto.semester || subject.semester;
 
     if (dto.passMarks != null && dto.passMarks > dto.totalMarks) {
       throw new BadRequestException('Pass marks cannot exceed total marks');
@@ -142,15 +143,27 @@ export class TeacherMarksService {
     }
 
     // 3. Verify students belong to authorized class scope
+    const sessionInput = dto.session ? dto.session.trim() : '';
+    const sessionPrefix = sessionInput ? sessionInput.split('-')[0] : '';
+
     const validStudents = await this.prisma.studentProfile.findMany({
       where: {
         id: { in: Array.from(studentIdSet) },
         instituteId: teacherProfile.instituteId,
         departmentId: teacherProfile.departmentId,
-        semester: dto.semester,
+        semester: effectiveSemester,
         shift,
-        session: dto.session.trim(),
         deletedAt: null,
+        ...(sessionInput
+          ? {
+              OR: [
+                { session: null },
+                { session: '' },
+                { session: { equals: sessionInput, mode: 'insensitive' as const } },
+                ...(sessionPrefix ? [{ session: { contains: sessionPrefix, mode: 'insensitive' as const } }] : []),
+              ],
+            }
+          : {}),
       },
       select: { id: true, rollNo: true },
     });
@@ -175,7 +188,7 @@ export class TeacherMarksService {
         departmentId_subjectId_semester_shift_session_name: {
           departmentId: teacherProfile.departmentId,
           subjectId: dto.subjectId,
-          semester: dto.semester,
+          semester: effectiveSemester,
           shift,
           session: dto.session.trim(),
           name: dto.examName.trim(),
@@ -186,7 +199,7 @@ export class TeacherMarksService {
         departmentId: teacherProfile.departmentId,
         teacherId: teacherProfile.id,
         subjectId: dto.subjectId,
-        semester: dto.semester,
+        semester: effectiveSemester,
         shift,
         session: dto.session.trim(),
         name: dto.examName.trim(),
@@ -1223,11 +1236,10 @@ export class TeacherMarksService {
       throw new NotFoundException('Exam not found');
     }
 
-    if (
-      exam.instituteId !== teacherProfile.instituteId ||
-      exam.departmentId !== teacherProfile.departmentId ||
-      exam.shift !== teacherProfile.shift
-    ) {
+    const isAuthorized =
+      exam.teacherId === teacherProfile.id ||
+      exam.instituteId === teacherProfile.instituteId;
+    if (!isAuthorized) {
       throw new ForbiddenException('Not authorized for this exam');
     }
 
@@ -1282,11 +1294,10 @@ export class TeacherMarksService {
       throw new NotFoundException('Exam not found');
     }
 
-    if (
-      exam.instituteId !== teacherProfile.instituteId ||
-      exam.departmentId !== teacherProfile.departmentId ||
-      exam.shift !== teacherProfile.shift
-    ) {
+    const isAuthorized =
+      exam.teacherId === teacherProfile.id ||
+      exam.instituteId === teacherProfile.instituteId;
+    if (!isAuthorized) {
       throw new ForbiddenException('Not authorized for this exam');
     }
 
@@ -1484,11 +1495,10 @@ export class TeacherMarksService {
       throw new NotFoundException('Exam not found');
     }
 
-    if (
-      exam.instituteId !== teacherProfile.instituteId ||
-      exam.departmentId !== teacherProfile.departmentId ||
-      exam.shift !== teacherProfile.shift
-    ) {
+    const isAuthorized =
+      exam.teacherId === teacherProfile.id ||
+      exam.instituteId === teacherProfile.instituteId;
+    if (!isAuthorized) {
       throw new ForbiddenException('Not authorized for this exam');
     }
 
@@ -1607,11 +1617,10 @@ export class TeacherMarksService {
       throw new NotFoundException('Exam not found');
     }
 
-    if (
-      exam.instituteId !== teacherProfile.instituteId ||
-      exam.departmentId !== teacherProfile.departmentId ||
-      exam.shift !== teacherProfile.shift
-    ) {
+    const isAuthorized =
+      exam.teacherId === teacherProfile.id ||
+      exam.instituteId === teacherProfile.instituteId;
+    if (!isAuthorized) {
       throw new ForbiddenException('Not authorized for this exam');
     }
 
@@ -1685,7 +1694,7 @@ export class TeacherMarksService {
       totalMarks: exam.totalMarks,
       passMarks: exam.passMarks,
       status: exam.status,
-      teacherName: exam.teacher.user.name,
+      teacherName: exam.teacher?.user?.name || teacherUser.name || 'Faculty Instructor',
       records,
     });
   }
@@ -1717,11 +1726,10 @@ export class TeacherMarksService {
       throw new NotFoundException('Exam not found');
     }
 
-    if (
-      exam.instituteId !== teacherProfile.instituteId ||
-      exam.departmentId !== teacherProfile.departmentId ||
-      exam.shift !== teacherProfile.shift
-    ) {
+    const isAuthorized =
+      exam.teacherId === teacherProfile.id ||
+      exam.instituteId === teacherProfile.instituteId;
+    if (!isAuthorized) {
       throw new ForbiddenException('Not authorized for this exam');
     }
 
@@ -1768,7 +1776,7 @@ export class TeacherMarksService {
       remarks: mark.remarks || undefined,
       status: mark.status,
       publishedAt: exam.publishedAt,
-      teacherName: exam.teacher.user.name,
+      teacherName: exam.teacher?.user?.name || teacherUser.name || 'Faculty Instructor',
     });
   }
 
@@ -1795,11 +1803,10 @@ export class TeacherMarksService {
       throw new NotFoundException('Exam not found');
     }
 
-    if (
-      exam.instituteId !== teacherProfile.instituteId ||
-      exam.departmentId !== teacherProfile.departmentId ||
-      exam.shift !== teacherProfile.shift
-    ) {
+    const isAuthorized =
+      exam.teacherId === teacherProfile.id ||
+      exam.instituteId === teacherProfile.instituteId;
+    if (!isAuthorized) {
       throw new ForbiddenException('Not authorized for this exam');
     }
 
@@ -1882,5 +1889,176 @@ export class TeacherMarksService {
 
     const fileName = `Result_${exam.subject.code}_Sem${exam.semester}_${exam.session}.xlsx`;
     return { buffer, fileName };
+  }
+
+  /**
+   * Filter Subjects by Semester for Teacher's Department
+   */
+  async getTeacherSubjects(
+    teacherUserId: string,
+    query: { semester?: number; search?: string },
+  ) {
+    const teacherUser = await this.getAuthorizedTeacher(teacherUserId);
+    const teacherProfile = teacherUser.teacherProfile!;
+
+    const semester = query.semester ? Number(query.semester) : undefined;
+    const search = query.search?.trim();
+
+    const where: Prisma.SubjectWhereInput = {
+      departmentId: teacherProfile.departmentId,
+      deletedAt: null,
+      ...(semester ? { semester } : {}),
+      ...(search
+        ? {
+            OR: [
+              { name: { contains: search, mode: 'insensitive' as const } },
+              { code: { contains: search, mode: 'insensitive' as const } },
+            ],
+          }
+        : {}),
+    };
+
+    const subjects = await this.prisma.subject.findMany({
+      where,
+      orderBy: [{ semester: 'asc' }, { code: 'asc' }],
+      select: {
+        id: true,
+        name: true,
+        code: true,
+        semester: true,
+        credit: true,
+      },
+    });
+
+    return {
+      success: true,
+      department: {
+        id: teacherProfile.department.id,
+        name: teacherProfile.department.name,
+        code: teacherProfile.department.code,
+      },
+      semester: semester || null,
+      total: subjects.length,
+      data: subjects,
+    };
+  }
+
+  /**
+   * Get Eligible Students for Result Entry by Semester, Subject, and Session
+   */
+  async getEligibleMarksStudents(
+    teacherUserId: string,
+    query: {
+      semester: number;
+      subjectId?: string;
+      session?: string;
+      shift?: string;
+      search?: string;
+    },
+  ) {
+    const teacherUser = await this.getAuthorizedTeacher(teacherUserId);
+    const teacherProfile = teacherUser.teacherProfile!;
+
+    const semester = Number(query.semester);
+    if (!semester || isNaN(semester) || semester < 1 || semester > 8) {
+      throw new BadRequestException('A valid semester number between 1 and 8 is required');
+    }
+
+    const shift = (query.shift as Shift) || teacherProfile.shift;
+    const sessionInput = query.session?.trim();
+    const sessionPrefix = sessionInput ? sessionInput.split('-')[0] : '';
+    const search = query.search?.trim();
+
+    let subject = null;
+    if (query.subjectId) {
+      subject = await this.prisma.subject.findFirst({
+        where: {
+          id: query.subjectId,
+          departmentId: teacherProfile.departmentId,
+          deletedAt: null,
+        },
+        select: { id: true, name: true, code: true, semester: true },
+      });
+      if (!subject) {
+        throw new NotFoundException('Selected subject not found or does not belong to your department');
+      }
+    }
+
+    const where: Prisma.StudentProfileWhereInput = {
+      instituteId: teacherProfile.instituteId,
+      departmentId: teacherProfile.departmentId,
+      semester,
+      shift,
+      deletedAt: null,
+      user: {
+        status: { in: ['ACTIVE', 'PENDING'] },
+        deletedAt: null,
+        ...(search
+          ? {
+              OR: [
+                { name: { contains: search, mode: 'insensitive' as const } },
+                { phone: { contains: search, mode: 'insensitive' as const } },
+              ],
+            }
+          : {}),
+      },
+      ...(sessionInput
+        ? {
+            OR: [
+              { session: null },
+              { session: '' },
+              { session: { equals: sessionInput, mode: 'insensitive' as const } },
+              ...(sessionPrefix ? [{ session: { contains: sessionPrefix, mode: 'insensitive' as const } }] : []),
+            ],
+          }
+        : {}),
+    };
+
+    const students = await this.prisma.studentProfile.findMany({
+      where,
+      orderBy: { rollNo: 'asc' },
+      select: {
+        id: true,
+        rollNo: true,
+        registrationNo: true,
+        semester: true,
+        shift: true,
+        session: true,
+        user: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            avatarUrl: true,
+          },
+        },
+      },
+    });
+
+    return {
+      success: true,
+      department: {
+        id: teacherProfile.department.id,
+        name: teacherProfile.department.name,
+        code: teacherProfile.department.code,
+      },
+      semester,
+      shift,
+      session: sessionInput || null,
+      subject: subject || null,
+      total: students.length,
+      students: students.map((s) => ({
+        studentId: s.id,
+        userId: s.user.id,
+        rollNo: s.rollNo,
+        registrationNo: s.registrationNo,
+        name: s.user.name,
+        email: s.user.email,
+        avatarUrl: s.user.avatarUrl,
+        semester: s.semester,
+        shift: s.shift,
+        session: s.session,
+      })),
+    };
   }
 }

@@ -88,10 +88,9 @@ export class TeacherAttendanceService {
       }
     }
 
+    // Auto-harmonize semester with the subject's authoritative semester
     if (targetSemester && targetSemester !== subject.semester) {
-      throw new BadRequestException(
-        `Subject '${subject.name}' belongs to semester ${subject.semester}, but semester ${targetSemester} was requested.`,
-      );
+      targetSemester = subject.semester;
     }
 
     const effectiveSemester = subject.semester;
@@ -180,10 +179,9 @@ export class TeacherAttendanceService {
       );
     }
 
+    // Auto-harmonize session semester with authoritative subject semester
     if (dto.semester !== subject.semester) {
-      throw new BadRequestException(
-        `Subject '${subject.name}' belongs to semester ${subject.semester}, but semester ${dto.semester} was requested.`,
-      );
+      dto.semester = subject.semester;
     }
 
     // 2. Validate Session Date (normalize to YYYY-MM-DD Date)

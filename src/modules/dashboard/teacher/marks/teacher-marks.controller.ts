@@ -108,6 +108,46 @@ export class TeacherMarksController {
   }
 
   /**
+   * 2a. Filter Subjects by Semester for Teacher's Department
+   * Used in marks entry UI to populate subject dropdown based on selected semester.
+   */
+  @Can(TeacherPolicy, 'teachClass')
+  @Get('subjects')
+  async getTeacherSubjects(
+    @CurrentUser() user: AuthenticatedUserContext,
+    @Query('semester') semester?: string,
+    @Query('search') search?: string,
+  ) {
+    return this.marksService.getTeacherSubjects(user.id, {
+      semester: semester ? parseInt(semester, 10) : undefined,
+      search,
+    });
+  }
+
+  /**
+   * 2b. Get Eligible Students for Result Entry
+   * Returns list of students for the selected semester, session, and shift to enter marks for.
+   */
+  @Can(TeacherPolicy, 'teachClass')
+  @Get('students')
+  async getEligibleStudentsForMarks(
+    @CurrentUser() user: AuthenticatedUserContext,
+    @Query('semester') semester?: string,
+    @Query('subjectId') subjectId?: string,
+    @Query('session') session?: string,
+    @Query('shift') shift?: string,
+    @Query('search') search?: string,
+  ) {
+    return this.marksService.getEligibleMarksStudents(user.id, {
+      semester: semester ? parseInt(semester, 10) : 0,
+      subjectId,
+      session,
+      shift,
+      search,
+    });
+  }
+
+  /**
    * 3. Publish or Unpublish a Result
    * Sets status to `PUBLISHED` (visible to students) or `DRAFT`.
    */

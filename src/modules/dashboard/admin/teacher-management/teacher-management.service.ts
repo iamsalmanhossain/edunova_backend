@@ -45,6 +45,13 @@ export class TeacherManagementService {
     const targetInstitute =
       adminUser.role === 'SUPER_ADMIN' ? query.instituteId : adminUser.instituteId;
 
+    const normalizedShift =
+      query.shift === ('FIRST' as any) || query.shift === ('FIRST_SHIFT' as any)
+        ? 'FIRST_SHIFT'
+        : query.shift === ('SECOND' as any) || query.shift === ('SECOND_SHIFT' as any)
+          ? 'SECOND_SHIFT'
+          : query.shift;
+
     const where: any = {
       role: 'TEACHER',
       deletedAt: null,
@@ -53,7 +60,7 @@ export class TeacherManagementService {
         deletedAt: null,
         ...(targetInstitute && { instituteId: targetInstitute }),
         ...(query.departmentId && { departmentId: query.departmentId }),
-        ...(query.shift && { shift: query.shift as any }),
+        ...(normalizedShift && { shift: normalizedShift as any }),
         ...(query.approvalStatus && { approvalStatus: query.approvalStatus as any }),
       },
     };

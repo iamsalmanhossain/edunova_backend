@@ -1,4 +1,4 @@
-import { Controller, Get, Param, Query, Res } from '@nestjs/common';
+import { Controller, Get, Param, Query, Res, StreamableFile } from '@nestjs/common';
 import type { Response } from 'express';
 import { CurrentUser } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
@@ -45,16 +45,16 @@ export class StudentResultController {
     @CurrentUser() user: AuthenticatedUserContext,
     @Param('examId') examId: string,
     @Query('download') download: string | undefined,
-    @Res() res: Response,
+    @Res({ passthrough: true }) res: Response,
   ) {
     const pdfBuffer = await this.studentResultService.downloadMyResultPdf(user.id, examId);
     const disposition = download === 'true' ? 'attachment' : 'inline';
     res.set({
       'Content-Type': 'application/pdf',
       'Content-Disposition': `${disposition}; filename="My_Result_${examId}.pdf"`,
-      'Content-Length': pdfBuffer.length,
+      'Content-Length': pdfBuffer.length.toString(),
       'Cache-Control': 'private, max-age=0, must-revalidate',
     });
-    res.end(pdfBuffer);
+    return new StreamableFile(pdfBuffer);
   }
 }
