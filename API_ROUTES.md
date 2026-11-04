@@ -85,9 +85,13 @@
 ### গ. পরীক্ষা ও রেজাল্ট (Marks & Results) ব্যবস্থাপনা
 | Method | Endpoint | বিবরণ |
 | :---: | :--- | :--- |
-| `POST` | `/dashboard/teacher/results` | **এক শটেই রেজাল্ট এন্ট্রি:** পরীক্ষার নাম, মোট নম্বর ও ছাত্রদের নম্বর একসাথে সেভ/পাবলিশ |
+| `POST` | `/dashboard/teacher/results` | **এক শটেই রেজাল্ট এন্ট্রি:** পরীক্ষার নাম, মোট নম্বর ও ছাত্রদের নম্বর (রোল বা আইডি দিয়ে) সেভ/পাবলিশ |
+| `POST` | `/dashboard/teacher/results/paste-json` | **JSON Copy-Paste রেজাল্ট ইমপোর্ট:** টেক্সট বা অবজেক্ট পেস্ট করে সরাসরি ডাটাবেসে সেভ/পাবলিশ করা |
 | `POST` | `/dashboard/teacher/results/bulk` | **JSON বাল্ক সাবমিট:** এক রিকোয়েস্টে একাধিক পরীক্ষার রেজাল্ট একসাথে দেওয়া |
 | `POST` | `/dashboard/teacher/results/import-excel` | **Excel / CSV আপলোড:** স্প্রেডশিট থেকে স্বয়ংক্রিয়ভাবে পুরো ক্লাসের রেজাল্ট তোলা |
+| `GET` | `/dashboard/teacher/results/subjects` | সেমিস্টার সিলেক্ট করে শিক্ষকের নিজস্ব ডিপার্টমেন্টের সাবজেক্ট লিস্ট ফিল্টার করা |
+| `GET` | `/dashboard/teacher/results/students` | সেমিস্টার ও সেশন সিলেক্ট করে মার্কস দেওয়ার জন্য স্টুডেন্টদের তালিকা ও রোল নাম্বার পাওয়া |
+| `GET` | `/dashboard/teacher/results/guide` | **রেজাল্ট গাইড ও ফরম্যাট ডক:** রেজাল্টের সকল ফরম্যাট, স্কিমা, রুলস ও অ্যাডমিন নির্দেশিকা দেখা |
 | `GET` | `/dashboard/teacher/results` | শিক্ষকের নেওয়া সকল পরীক্ষার রেজাল্ট কার্ডস ও তালিকা |
 | `GET` | `/dashboard/teacher/results/:id` | নির্দিষ্ট কোনো পরীক্ষার পুরো ক্লাসের পূর্ণাঙ্গ রেজাল্ট শিট টেবিল |
 | `PATCH`| `/dashboard/teacher/results/:id/publish` | রেজাল্ট স্টুডেন্টদের জন্য লাইভ (`PUBLISHED`) বা ড্রাফট (`DRAFT`) করা |
@@ -129,6 +133,9 @@
 | `PATCH`| `/dashboard/admin/teachers/:id` | নির্দিষ্ট কোনো শিক্ষকের পদবি বা তথ্য আপডেট করা |
 | `PATCH`| `/dashboard/admin/users/:userId/status` | যেকোনো ইউজারকে সাময়িক বরখাস্ত (`SUSPENDED`) বা সক্রিয় (`ACTIVE`) করা |
 | `GET` | `/dashboard/admin/audit-logs` | সিস্টেমে ঘটে যাওয়া সকল সিকিউরিটি ও কার্যক্রমের অডিট লগ দেখা |
+| `GET` | `/dashboard/admin/result-guide` | রেজাল্ট সাবমিশন গাইড ও নিয়মকানুন দেখা |
+| `POST`| `/dashboard/admin/result-guide` | শিক্ষকদের রেজাল্ট সাবমিট করার নির্দেশনা ও রুলস তৈরি/আপডেট করা |
+| `PATCH`| `/dashboard/admin/result-guide`| শিক্ষকদের রেজাল্ট সাবমিট করার নিয়মাবলী বা স্যাম্পল ডাটা পরিমার্জন করা |
 
 ### খ. স্টুডেন্ট ম্যানেজমেন্ট
 | Method | Endpoint | বিবরণ |

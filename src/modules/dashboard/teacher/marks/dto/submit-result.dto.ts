@@ -17,8 +17,13 @@ import {
 import { ExamType, Shift } from '@prisma/client';
 
 export class StudentMarkEntryDto {
-  @IsUUID('4')
-  studentId!: string;
+  @IsOptional()
+  @IsUUID('4', { message: 'studentId must be a valid UUID' })
+  studentId?: string;
+
+  @IsOptional()
+  @IsString()
+  rollNo?: string;
 
   @Type(() => Number)
   @IsNumber()

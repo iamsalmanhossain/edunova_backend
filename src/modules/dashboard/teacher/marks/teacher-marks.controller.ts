@@ -22,6 +22,7 @@ import { Can } from '@nestjs/authorization';
 import type { AuthenticatedUserContext } from '../../../auth/auth.constants.js';
 import { TeacherPolicy } from '../../../authorization/policies/teacher.policy.js';
 import { TeacherMarksService } from './teacher-marks.service.js';
+import { ResultGuideService } from './result-guide.service.js';
 import { SubmitResultDto } from './dto/submit-result.dto.js';
 import { BulkSubmitResultsDto } from './dto/bulk-submit-results.dto.js';
 import { ImportExcelResultDto } from './dto/import-excel-result.dto.js';
@@ -39,7 +40,10 @@ import { ConfirmImportDto } from './dto/confirm-import.dto.js';
   'teacher/exams',
 ])
 export class TeacherMarksController {
-  constructor(private readonly marksService: TeacherMarksService) {}
+  constructor(
+    private readonly marksService: TeacherMarksService,
+    private readonly resultGuideService: ResultGuideService,
+  ) {}
 
   /**
    * 1. Direct Exam Result Entry (Give Result)
@@ -55,6 +59,20 @@ export class TeacherMarksController {
     @Body() dto: SubmitResultDto,
   ) {
     return this.marksService.submitResult(user.id, dto);
+  }
+
+  /**
+   * 1a. JSON Copy & Paste Result Import
+   * Accepts pasted JSON string or object (supports both rollNo and studentId).
+   */
+  @Can(TeacherPolicy, 'teachClass')
+  @Post(['paste-json', 'import-json'])
+  @HttpCode(HttpStatus.OK)
+  async pasteJsonResult(
+    @CurrentUser() user: AuthenticatedUserContext,
+    @Body() payload: any,
+  ) {
+    return this.marksService.pasteJsonResult(user.id, payload);
   }
 
   /**
@@ -145,6 +163,16 @@ export class TeacherMarksController {
       shift,
       search,
     });
+  }
+
+  /**
+   * 2c. Result Submission Guidelines & API Formatting Guide
+   * Explains all result-related endpoints, JSON copy-paste formatting, schema, and rules.
+   */
+  @Can(TeacherPolicy, 'teachClass')
+  @Get('guide')
+  async getResultGuide() {
+    return this.resultGuideService.getResultGuide();
   }
 
   /**

@@ -120,24 +120,59 @@ export class TeacherMarksService {
       throw new BadRequestException('At least one student mark must be provided');
     }
 
-    // 2. Validate marks entries
+    // 2. Validate marks entries and auto-resolve rollNo -> studentId
+    const missingIdItems = dto.marks.filter((m) => !m.studentId);
+    for (const item of missingIdItems) {
+      if (!item.rollNo) {
+        throw new BadRequestException('Each student mark entry must have either studentId or rollNo');
+      }
+    }
+
+    if (missingIdItems.length > 0) {
+      const distinctRolls = Array.from(new Set(missingIdItems.map((m) => String(m.rollNo).trim())));
+      const matchedStudents = await this.prisma.studentProfile.findMany({
+        where: {
+          rollNo: { in: distinctRolls },
+          instituteId: teacherProfile.instituteId,
+          departmentId: teacherProfile.departmentId,
+          semester: effectiveSemester,
+          shift,
+          deletedAt: null,
+        },
+        select: { id: true, rollNo: true },
+      });
+
+      const rollToIdMap = new Map(matchedStudents.map((s) => [s.rollNo, s.id]));
+
+      for (const item of missingIdItems) {
+        const studentId = rollToIdMap.get(String(item.rollNo).trim());
+        if (!studentId) {
+          throw new BadRequestException(
+            `Student with roll number "${item.rollNo}" not found in your department and semester`,
+          );
+        }
+        item.studentId = studentId;
+      }
+    }
+
     const studentIdSet = new Set<string>();
     for (const item of dto.marks) {
-      if (studentIdSet.has(item.studentId)) {
+      const studentId = item.studentId!;
+      if (studentIdSet.has(studentId)) {
         throw new BadRequestException(
-          `Duplicate student ID ${item.studentId} found in submitted marks list`,
+          `Duplicate student ID ${studentId} (roll: ${item.rollNo || 'N/A'}) found in submitted marks list`,
         );
       }
-      studentIdSet.add(item.studentId);
+      studentIdSet.add(studentId);
 
       if (item.obtainedMarks < 0) {
         throw new BadRequestException(
-          `Obtained marks cannot be negative for student ${item.studentId}`,
+          `Obtained marks cannot be negative for student ${item.rollNo || studentId}`,
         );
       }
       if (item.obtainedMarks > dto.totalMarks) {
         throw new BadRequestException(
-          `Obtained marks (${item.obtainedMarks}) cannot exceed total marks (${dto.totalMarks})`,
+          `Obtained marks (${item.obtainedMarks}) cannot exceed total marks (${dto.totalMarks}) for student ${item.rollNo || studentId}`,
         );
       }
     }
@@ -170,9 +205,9 @@ export class TeacherMarksService {
 
     const validStudentIdSet = new Set(validStudents.map((s) => s.id));
     for (const item of dto.marks) {
-      if (!validStudentIdSet.has(item.studentId)) {
+      if (!validStudentIdSet.has(item.studentId!)) {
         throw new BadRequestException(
-          `Student ${item.studentId} is not enrolled in this department, semester, shift, and session`,
+          `Student ${item.rollNo || item.studentId} is not enrolled in this department, semester, shift, and session`,
         );
       }
     }
@@ -234,12 +269,12 @@ export class TeacherMarksService {
           where: {
             examId_studentId: {
               examId: exam.id,
-              studentId: item.studentId,
+              studentId: item.studentId!,
             },
           },
           create: {
             examId: exam.id,
-            studentId: item.studentId,
+            studentId: item.studentId!,
             obtainedMarks: item.obtainedMarks,
             totalMarks: dto.totalMarks,
             percentage: gradeCalc.percentage,
@@ -296,6 +331,57 @@ export class TeacherMarksService {
       publishedAt: exam.publishedAt,
       marksSubmittedCount: dto.marks.length,
     };
+  }
+
+  /**
+   * 1a. JSON Copy & Paste Result Import:
+   * Accepts raw JSON text string (from textarea) or parsed JSON object.
+   * Resolves student roll numbers or UUIDs, calculates grades, and saves/publishes result.
+   */
+  async pasteJsonResult(teacherUserId: string, payload: any) {
+    if (!payload) {
+      throw new BadRequestException('Please provide JSON payload');
+    }
+
+    let data = payload;
+    if (typeof payload === 'string') {
+      try {
+        data = JSON.parse(payload);
+      } catch (err: any) {
+        throw new BadRequestException(`Invalid JSON text: ${err.message}`);
+      }
+    } else if (payload.rawJson && typeof payload.rawJson === 'string') {
+      try {
+        data = JSON.parse(payload.rawJson);
+      } catch (err: any) {
+        throw new BadRequestException(`Invalid rawJson string: ${err.message}`);
+      }
+    } else if (payload.jsonText && typeof payload.jsonText === 'string') {
+      try {
+        data = JSON.parse(payload.jsonText);
+      } catch (err: any) {
+        throw new BadRequestException(`Invalid jsonText string: ${err.message}`);
+      }
+    }
+
+    if (!data || typeof data !== 'object') {
+      throw new BadRequestException('Pasted JSON must be a valid JSON object');
+    }
+
+    if (!data.subjectId) {
+      throw new BadRequestException('Pasted JSON is missing required field: "subjectId"');
+    }
+    if (!data.examName) {
+      throw new BadRequestException('Pasted JSON is missing required field: "examName"');
+    }
+    if (data.totalMarks == null || isNaN(Number(data.totalMarks))) {
+      throw new BadRequestException('Pasted JSON is missing required field: "totalMarks"');
+    }
+    if (!Array.isArray(data.marks) || data.marks.length === 0) {
+      throw new BadRequestException('Pasted JSON must contain a non-empty "marks" array');
+    }
+
+    return this.submitResult(teacherUserId, data as SubmitResultDto);
   }
 
   /**

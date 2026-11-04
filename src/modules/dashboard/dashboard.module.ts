@@ -27,6 +27,7 @@ import { StudentAttendanceService } from './student/attendance/student-attendanc
 
 import { TeacherMarksController } from './teacher/marks/teacher-marks.controller.js';
 import { TeacherMarksService } from './teacher/marks/teacher-marks.service.js';
+import { ResultGuideService } from './teacher/marks/result-guide.service.js';
 
 import { StudentResultController } from './student/results/student-result.controller.js';
 import { StudentResultService } from './student/results/student-result.service.js';
@@ -54,6 +55,7 @@ import { StudentResultService } from './student/results/student-result.service.j
     TeacherAttendanceService,
     StudentAttendanceService,
     TeacherMarksService,
+    ResultGuideService,
     StudentResultService,
   ],
   exports: [
@@ -65,6 +67,7 @@ import { StudentResultService } from './student/results/student-result.service.j
     TeacherAttendanceService,
     StudentAttendanceService,
     TeacherMarksService,
+    ResultGuideService,
     StudentResultService,
   ],
 })
