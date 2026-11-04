@@ -142,7 +142,7 @@ export class StudentDashboardService {
       }),
       this.prisma.exam.findMany({
         where: {
-          studentMarks: { some: { studentId: profile.id, deletedAt: null } },
+          marks: { some: { studentId: profile.id, deletedAt: null } },
           deletedAt: null,
         },
         select: { semester: true },
