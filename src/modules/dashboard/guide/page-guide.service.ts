@@ -442,4 +442,20 @@ export class PageGuideService {
   /**
    * 5. Admin deletes / resets custom documentation for a page
    */
+  async deletePageGuide(
+    adminUserId: string,
+    pageKey: string,
+  ): Promise<{ success: boolean; message: string }> {
+    await this.prisma.auditLog.deleteMany({
+      where: {
+        action: 'PAGE_GUIDE_CONFIG',
+        entityId: pageKey,
+      },
+    });
+
+    return {
+      success: true,
+      message: `Custom documentation for "${pageKey}" has been removed and reset to default.`,
+    };
+  }
 }
