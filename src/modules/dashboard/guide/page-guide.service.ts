@@ -1,21 +1,37 @@
-import { Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { PrismaService } from '../../../core/prisma/prisma.service.js';
+import { CreatePageGuideDto, GuideTargetRole } from './dto/create-page-guide.dto.js';
+import { UpdatePageGuideDto } from './dto/update-page-guide.dto.js';
 
 export interface PageGuideSection {
   title: string;
   description: string;
   steps?: string[];
   tips?: string[];
+  warning?: string;
 }
 
 export interface PageGuideData {
   pageKey: string;
   title: string;
-  targetRole: 'TEACHER' | 'STUDENT' | 'ADMIN' | 'ALL';
+  targetRole: 'TEACHER' | 'STUDENT' | 'ADMIN' | 'ALL' | GuideTargetRole;
   badge: string;
   summary: string;
+  subtitle?: string;
   sections: PageGuideSection[];
   quickFaq?: { question: string; answer: string }[];
+  faqs?: { question: string; answer: string }[];
+  supportContact?: {
+    email?: string;
+    phone?: string;
+    office?: string;
+  };
   updatedAt?: string;
   customizedByAdmin?: boolean;
 }
@@ -27,6 +43,7 @@ const DEFAULT_GUIDES: Record<string, PageGuideData> = {
     targetRole: 'TEACHER',
     badge: 'Attendance Module',
     summary: 'Master guide for taking daily classroom attendance, pre-enrolling offline students by roll number, and exporting PDF/Excel attendance registers.',
+    subtitle: 'Instructions and rules for faculty daily roll-call and register reporting.',
     sections: [
       {
         title: '1. Single-Click Attendance Selection',
@@ -68,6 +85,10 @@ const DEFAULT_GUIDES: Record<string, PageGuideData> = {
         answer: 'The system strictly isolates 1st and 2nd shift attendance so students are never mixed.',
       },
     ],
+    supportContact: {
+      email: 'support.faculty@edunova.edu',
+      office: 'Academic Affairs Room 204',
+    },
   },
   'teacher-marks': {
     pageKey: 'teacher-marks',
@@ -75,6 +96,7 @@ const DEFAULT_GUIDES: Record<string, PageGuideData> = {
     targetRole: 'TEACHER',
     badge: 'Marks & Results',
     summary: 'Instructions on publishing exam marks, using 1-click JSON copy-paste, uploading Excel spreadsheets, and generating master academic overview PDFs.',
+    subtitle: 'Standard procedures for evaluation, batch imports, and official marksheets.',
     sections: [
       {
         title: '1. Fast Result Entry & Publishing',
@@ -104,6 +126,16 @@ const DEFAULT_GUIDES: Record<string, PageGuideData> = {
         ],
       },
     ],
+    quickFaq: [
+      {
+        question: 'Can I edit scores after publishing?',
+        answer: 'Yes, click "Edit Marksheet" on the result card and save updates.',
+      },
+    ],
+    supportContact: {
+      email: 'exam.controller@edunova.edu',
+      office: 'Examination Controller Branch',
+    },
   },
   'teacher-diary': {
     pageKey: 'teacher-diary',
@@ -111,14 +143,16 @@ const DEFAULT_GUIDES: Record<string, PageGuideData> = {
     targetRole: 'TEACHER',
     badge: 'Academic Diary',
     summary: 'Keep students informed about daily topics, upcoming lecture plans, download links for notes, and automated countdown reminders for exams.',
+    subtitle: 'Daily lecture journaling and class test broadcast system.',
     sections: [
       {
         title: '1. Posting Daily Class Updates',
         description: 'Document what was covered in class today so students can review at home.',
         steps: [
-          'Select Subject and enter today\'s Chapter / Topics taught.',
+          'Select Semester and Subject.',
+          'Enter today\'s Chapter / Topics taught.',
           'Enter "Next Class Plan" so students can prepare ahead of time.',
-          'Attach a Class Note URL (Google Drive, Dropbox, or PDF link).',
+          'Attach a Class Note via direct PDF upload or cloud drive link.',
           'Save entry. The update is instantly visible on students\' diaries.',
         ],
       },
@@ -132,6 +166,12 @@ const DEFAULT_GUIDES: Record<string, PageGuideData> = {
         ],
       },
     ],
+    quickFaq: [
+      {
+        question: 'Do students get notified automatically?',
+        answer: 'Yes, student dashboards display the countdown card with urgent badges.',
+      },
+    ],
   },
   'student-claim': {
     pageKey: 'student-claim',
@@ -139,6 +179,7 @@ const DEFAULT_GUIDES: Record<string, PageGuideData> = {
     targetRole: 'STUDENT',
     badge: 'Account Activation',
     summary: 'Step-by-step instructions for students to claim their teacher-pre-enrolled accounts and set their permanent passwords.',
+    subtitle: 'Onboarding guidelines for claiming pre-registered diploma roll numbers.',
     sections: [
       {
         title: 'How to Claim Your Student Account',
@@ -152,6 +193,12 @@ const DEFAULT_GUIDES: Record<string, PageGuideData> = {
         ],
       },
     ],
+    quickFaq: [
+      {
+        question: 'What if my roll number is not found?',
+        answer: 'Contact your department course teacher to ensure your roll number is pre-enrolled.',
+      },
+    ],
   },
   'student-overview': {
     pageKey: 'student-overview',
@@ -159,6 +206,7 @@ const DEFAULT_GUIDES: Record<string, PageGuideData> = {
     targetRole: 'STUDENT',
     badge: 'Student Portal',
     summary: 'Understanding your semester attendance rate, GPA calculations, lecture diaries, and switching between semesters.',
+    subtitle: 'Academic dashboard navigation and performance monitoring.',
     sections: [
       {
         title: 'Clean Semester Experience',
@@ -169,8 +217,8 @@ const DEFAULT_GUIDES: Record<string, PageGuideData> = {
         ],
       },
       {
-        title: 'Smart Reminders',
-        description: 'Check the "Upcoming Exams" widget on your dashboard to see countdown alerts for class tests and midterms.',
+        title: 'Smart Reminders & Lecture Notes',
+        description: 'Check the "Upcoming Exams" widget on your dashboard to see countdown alerts for class tests and download teacher notes.',
       },
     ],
   },
@@ -180,6 +228,7 @@ const DEFAULT_GUIDES: Record<string, PageGuideData> = {
     targetRole: 'ADMIN',
     badge: 'Administration',
     summary: 'System overview for department creation, teacher approvals, student verification, and platform integrity.',
+    subtitle: 'Institutional control console operations and security guidelines.',
     sections: [
       {
         title: '1. Teacher Approvals',
@@ -198,91 +247,39 @@ export class PageGuideService {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * 1. Get guide for a specific page key
+   * Verify that the current user has permission to view the guide
    */
-  async getPageGuide(pageKey: string): Promise<PageGuideData> {
-    const customLog = await this.prisma.auditLog.findFirst({
-      where: {
-        action: 'PAGE_GUIDE_CONFIG',
-        entityId: pageKey,
-      },
-      orderBy: { createdAt: 'desc' },
-    });
-
-    if (customLog && customLog.metadata) {
-      return {
-        ...(customLog.metadata as unknown as PageGuideData),
-        customizedByAdmin: true,
-        updatedAt: customLog.createdAt.toISOString(),
-      };
+  private assertRoleAccess(guide: PageGuideData, userRole?: string): void {
+    // 1. Guides with targetRole 'ALL' are viewable by anyone
+    if (guide.targetRole === 'ALL') {
+      return;
     }
 
-    const defaultGuide = DEFAULT_GUIDES[pageKey];
-    if (defaultGuide) {
-      return defaultGuide;
+    // 2. Public / unauthenticated user: allow student-claim only
+    if (!userRole) {
+      if (guide.pageKey === 'student-claim') {
+        return;
+      }
+      throw new UnauthorizedException('Authentication required to access this documentation.');
     }
 
-    // Generic fallback guide
-    return {
-      pageKey,
-      title: `${pageKey.replace(/-/g, ' ').toUpperCase()} Guide`,
-      targetRole: 'ALL',
-      badge: 'Edunova Portal',
-      summary: `Help documentation and guidelines for ${pageKey}.`,
-      sections: [
-        {
-          title: 'General Instructions',
-          description: 'Use the controls on this page to manage your academic workflows.',
-          tips: ['Ensure your profile department and semester settings are accurate.'],
-        },
-      ],
-    };
+    // 3. Super Admin and Admin can view all documentation
+    if (userRole === 'SUPER_ADMIN' || userRole === 'ADMIN') {
+      return;
+    }
+
+    // 4. Exact role match
+    if (guide.targetRole === userRole) {
+      return;
+    }
+
+    // 5. Unauthorized access for different role
+    throw new ForbiddenException(
+      `Access denied: You do not have permission to view this documentation. This guide is reserved for ${guide.targetRole} role.`,
+    );
   }
 
   /**
-   * 2. List all available page guides
+   * 1. Get guide for a specific page key with strict role check
    */
-  async listAllGuides(): Promise<PageGuideData[]> {
-    const keys = Object.keys(DEFAULT_GUIDES);
-    const results: PageGuideData[] = [];
-
-    for (const k of keys) {
-      results.push(await this.getPageGuide(k));
-    }
-    return results;
-  }
-
-  /**
-   * 3. Admin updates/customizes documentation for a page
-   */
-  async updatePageGuide(
-    adminUserId: string,
-    pageKey: string,
-    dto: Partial<PageGuideData>,
-  ) {
-    const existing = await this.getPageGuide(pageKey);
-    const updated: PageGuideData = {
-      ...existing,
-      ...dto,
-      pageKey,
-      customizedByAdmin: true,
-      updatedAt: new Date().toISOString(),
-    };
-
-    await this.prisma.auditLog.create({
-      data: {
-        actorId: adminUserId,
-        action: 'PAGE_GUIDE_CONFIG',
-        entityType: 'PAGE_GUIDE',
-        entityId: pageKey,
-        metadata: updated as any,
-      },
-    });
-
-    return {
-      success: true,
-      message: `Documentation for "${pageKey}" updated successfully!`,
-      data: updated,
-    };
-  }
 }
