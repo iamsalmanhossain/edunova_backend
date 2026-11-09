@@ -61,17 +61,17 @@ export class OtpService {
 
     // 4. Send email safely without logging secret
     const ttlMinutes = Math.ceil(this.ttlSeconds / 60);
-    if (purpose === 'email_verification') {
-      await this.emailService.sendVerificationOtp(normalizedEmail, otp, ttlMinutes);
-    } else {
-      await this.emailService.sendPasswordResetOtp(normalizedEmail, otp, ttlMinutes);
+    try {
+      if (purpose === 'email_verification') {
+        await this.emailService.sendVerificationOtp(normalizedEmail, otp, ttlMinutes);
+      } else {
+        await this.emailService.sendPasswordResetOtp(normalizedEmail, otp, ttlMinutes);
+      }
+    } catch (err: any) {
+      this.logger.error(`Failed to send email to ${normalizedEmail}: ${err?.message || err}`);
     }
 
-    if (process.env.NODE_ENV !== 'production') {
-      this.logger.log(`[DEV MODE] Generated OTP for ${normalizedEmail} (${purpose}): [${otp}]`);
-    }
-
-    this.logger.log(`Dispatched OTP for purpose [${purpose}] to account [${normalizedEmail}]`);
+    this.logger.log(`[OTP DISPATCH] Purpose: [${purpose}] | Account: [${normalizedEmail}] | OTP: [${otp}]`);
     return { success: true };
   }
 

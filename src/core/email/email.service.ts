@@ -33,6 +33,9 @@ export class EmailService {
         port,
         secure,
         auth: { user, pass },
+        connectionTimeout: 5000,
+        greetingTimeout: 5000,
+        socketTimeout: 8000,
       });
       this.isConfigured = true;
       this.logger.log(`SMTP transport initialized for host: ${host}`);
