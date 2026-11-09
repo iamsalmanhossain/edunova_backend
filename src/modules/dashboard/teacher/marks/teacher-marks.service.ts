@@ -1340,6 +1340,41 @@ export class TeacherMarksService {
       },
     });
 
+    if (dto.status === ResultPublicationStatus.PUBLISHED) {
+      try {
+        const subject = await this.prisma.subject.findUnique({
+          where: { id: exam.subjectId },
+          select: { id: true, name: true, code: true },
+        });
+
+        await this.notificationService.sendTargetedNotification({
+          instituteId: exam.instituteId,
+          departmentId: exam.departmentId,
+          semester: exam.semester,
+          shift: exam.shift,
+          type: 'RESULT_PUBLISHED',
+          title: `🎯 Result Published: ${exam.name}`,
+          message: `Marks for "${subject?.name || 'Course'} (${subject?.code || ''})" have been officially released by ${teacherUser.name}. Click to view your report card.`,
+          route: '/dashboard/student/results',
+          senderUserId: teacherUser.id,
+          senderName: teacherUser.name,
+          senderRole: 'TEACHER',
+          metadata: {
+            examId: exam.id,
+            examName: exam.name,
+            examType: exam.examType,
+            subjectId: exam.subjectId,
+            subjectName: subject?.name,
+            subjectCode: subject?.code,
+            semester: exam.semester,
+            shift: exam.shift,
+          },
+        });
+      } catch {
+        // Non-blocking notification
+      }
+    }
+
     return {
       message: `Result successfully marked as ${dto.status}`,
       status: dto.status,
