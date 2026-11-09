@@ -33,12 +33,14 @@ import {
   generateMasterOverviewPdf,
   type SubjectMasterOverviewData,
 } from './utils/master-overview-pdf-generator.util.js';
+import { NotificationService } from '../../notification/notification.service.js';
 
 @Injectable()
 export class TeacherMarksService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
+    private readonly notificationService: NotificationService,
   ) {}
 
   /**
@@ -181,10 +183,7 @@ export class TeacherMarksService {
       }
     }
 
-    // 3. Verify students belong to authorized class scope
-    const sessionInput = dto.session ? dto.session.trim() : '';
-    const sessionPrefix = sessionInput ? sessionInput.split('-')[0] : '';
-
+    // 3. Verify students belong to authorized class scope (Department, Semester, Shift)
     const validStudents = await this.prisma.studentProfile.findMany({
       where: {
         id: { in: Array.from(studentIdSet) },
@@ -193,28 +192,28 @@ export class TeacherMarksService {
         semester: effectiveSemester,
         shift,
         deletedAt: null,
-        ...(sessionInput
-          ? {
-              OR: [
-                { session: null },
-                { session: '' },
-                { session: { equals: sessionInput, mode: 'insensitive' as const } },
-                ...(sessionPrefix ? [{ session: { contains: sessionPrefix, mode: 'insensitive' as const } }] : []),
-              ],
-            }
-          : {}),
       },
-      select: { id: true, rollNo: true },
+      select: {
+        id: true,
+        rollNo: true,
+        session: true,
+        user: { select: { name: true } },
+      },
     });
 
-    const validStudentIdSet = new Set(validStudents.map((s) => s.id));
+    const validStudentMap = new Map(validStudents.map((s) => [s.id, s]));
     for (const item of dto.marks) {
-      if (!validStudentIdSet.has(item.studentId!)) {
-        throw new BadRequestException(
-          `Student ${item.rollNo || item.studentId} is not enrolled in this department, semester, shift, and session`,
-        );
+      if (!validStudentMap.has(item.studentId!)) {
+        // Find student name / roll to avoid showing raw UUID
+        throw new BadRequestException(`Student ${item.rollNo || item.studentId} is not enrolled in this department, semester, and shift`);
       }
     }
+
+    // Auto-detect session from students if teacher did not provide one
+    const detectedSession = validStudents.find((s) => s.session)?.session;
+    const effectiveSession = dto.session && dto.session.trim()
+      ? dto.session.trim()
+      : (detectedSession || `${new Date().getFullYear()}-${String(new Date().getFullYear() + 1).slice(-2)}`);
 
     const publicationStatus = dto.publish
       ? ResultPublicationStatus.PUBLISHED
@@ -229,7 +228,7 @@ export class TeacherMarksService {
           subjectId: dto.subjectId,
           semester: effectiveSemester,
           shift,
-          session: dto.session.trim(),
+          session: effectiveSession,
           name: dto.examName.trim(),
         },
       },
@@ -240,7 +239,7 @@ export class TeacherMarksService {
         subjectId: dto.subjectId,
         semester: effectiveSemester,
         shift,
-        session: dto.session.trim(),
+        session: effectiveSession,
         name: dto.examName.trim(),
         examType: dto.examType ?? ExamType.MID_TERM,
         totalMarks: dto.totalMarks,
@@ -703,6 +702,10 @@ export class TeacherMarksService {
       throw new BadRequestException('Pass marks cannot exceed total marks');
     }
 
+    const effectiveSession = dto.session && dto.session.trim()
+      ? dto.session.trim()
+      : `${new Date().getFullYear()}-${String(new Date().getFullYear() + 1).slice(-2)}`;
+
     // Check duplicate exam
     const existing = await this.prisma.exam.findFirst({
       where: {
@@ -710,7 +713,7 @@ export class TeacherMarksService {
         subjectId: dto.subjectId,
         semester: dto.semester,
         shift: teacherProfile.shift,
-        session: dto.session,
+        session: effectiveSession,
         name: dto.name.trim(),
         deletedAt: null,
       },
@@ -718,7 +721,7 @@ export class TeacherMarksService {
 
     if (existing) {
       throw new ConflictException(
-        `An assessment/exam named '${dto.name}' already exists for this subject, semester, shift, and session`,
+        `An assessment/exam named '${dto.name}' already exists for this subject, semester, and shift`,
       );
     }
 
@@ -730,7 +733,7 @@ export class TeacherMarksService {
         subjectId: dto.subjectId,
         semester: dto.semester,
         shift: teacherProfile.shift,
-        session: dto.session.trim(),
+        session: effectiveSession,
         name: dto.name.trim(),
         examType: dto.examType,
         totalMarks: dto.totalMarks,
