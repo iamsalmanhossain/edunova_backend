@@ -179,4 +179,24 @@ export class NotificationService {
   /**
    * 3. Get total unread notifications count
    */
+  async getUnreadCount(userId: string): Promise<{ success: boolean; unreadCount: number }> {
+    const logs = await this.prisma.auditLog.findMany({
+      where: {
+        entityType: 'STUDENT_NOTIFICATION',
+        entityId: userId,
+      },
+      take: 100,
+    });
+
+    const unreadCount = logs.filter((l) => !(l.metadata as any)?.isRead).length;
+
+    return {
+      success: true,
+      unreadCount,
+    };
+  }
+
+  /**
+   * 4. Mark a single notification as read
+   */
 }
