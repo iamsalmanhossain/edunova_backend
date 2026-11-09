@@ -128,4 +128,55 @@ export class NotificationService {
   /**
    * 2. Get notifications for the authenticated student/user
    */
+  async getStudentNotifications(
+    userId: string,
+    query?: { unreadOnly?: boolean; limit?: number },
+  ) {
+    const limit = query?.limit ? Math.min(Number(query.limit), 100) : 50;
+
+    const logs = await this.prisma.auditLog.findMany({
+      where: {
+        entityType: 'STUDENT_NOTIFICATION',
+        entityId: userId,
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+
+    const notifications: InAppNotification[] = logs.map((log) => {
+      const meta = (log.metadata as any) || {};
+      return {
+        id: log.id,
+        recipientUserId: userId,
+        senderUserId: meta.senderUserId || log.actorId || undefined,
+        senderName: meta.senderName || 'Academic Office',
+        senderRole: meta.senderRole || 'TEACHER',
+        type: meta.type || 'SYSTEM_NOTICE',
+        title: meta.title || 'Academic Update',
+        message: meta.message || '',
+        route: meta.route || '/dashboard/student',
+        isRead: !!meta.isRead,
+        readAt: meta.readAt || null,
+        createdAt: meta.createdAt || log.createdAt.toISOString(),
+        metadata: meta.metadata || {},
+      };
+    });
+
+    const unreadCount = notifications.filter((n) => !n.isRead).length;
+
+    const filtered = query?.unreadOnly
+      ? notifications.filter((n) => !n.isRead)
+      : notifications;
+
+    return {
+      success: true,
+      total: filtered.length,
+      unreadCount,
+      data: filtered.slice(0, limit),
+    };
+  }
+
+  /**
+   * 3. Get total unread notifications count
+   */
 }
