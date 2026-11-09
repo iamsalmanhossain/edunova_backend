@@ -205,7 +205,16 @@ export class TeacherMarksService {
     for (const item of dto.marks) {
       if (!validStudentMap.has(item.studentId!)) {
         // Find student name / roll to avoid showing raw UUID
-        throw new BadRequestException(`Student ${item.rollNo || item.studentId} is not enrolled in this department, semester, and shift`);
+        const fallbackStudent = await this.prisma.studentProfile.findUnique({
+          where: { id: item.studentId! },
+          select: { rollNo: true, user: { select: { name: true } } },
+        });
+        const studentLabel = fallbackStudent
+          ? `"${fallbackStudent.user?.name || 'Student'}" (Roll: ${fallbackStudent.rollNo || 'N/A'})`
+          : (item.rollNo ? `Roll: ${item.rollNo}` : 'Student');
+        throw new BadRequestException(
+          `Student ${studentLabel} is not enrolled in this department, semester, and shift`,
+        );
       }
     }
 
