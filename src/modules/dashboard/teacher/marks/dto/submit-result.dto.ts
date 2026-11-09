@@ -55,10 +55,10 @@ export class SubmitResultDto {
   @Max(8)
   semester!: number;
 
+  @IsOptional()
   @IsString()
-  @MinLength(4)
   @MaxLength(30)
-  session!: string; // e.g. "2024-25"
+  session?: string; // Optional (e.g. "2024-25" or auto-detected)
 
   @IsOptional()
   @IsEnum(Shift)
