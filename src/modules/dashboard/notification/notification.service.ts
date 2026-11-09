@@ -276,4 +276,19 @@ export class NotificationService {
   /**
    * 6. Delete a notification
    */
+  async deleteNotification(userId: string, notificationId: string) {
+    await this.prisma.auditLog.deleteMany({
+      where: {
+        id: notificationId,
+        entityType: 'STUDENT_NOTIFICATION',
+        entityId: userId,
+      },
+    });
+
+    return {
+      success: true,
+      message: 'Notification deleted successfully',
+    };
+  }
 }
+
