@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../../../core/prisma/prisma.service.js';
+import { NotificationService } from '../notification/notification.service.js';
 import { CreateDiaryEntryDto } from './dto/create-diary-entry.dto.js';
 
 export interface DiaryEntryMetadata {
@@ -50,7 +51,10 @@ export interface ExamReminder {
 
 @Injectable()
 export class ClassDiaryService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notificationService: NotificationService,
+  ) {}
 
   /**
    * Helper: Validate authorized teacher
@@ -145,57 +149,10 @@ export class ClassDiaryService {
     return {
       success: true,
       message: 'Class diary entry published successfully! Students of this class will receive instant visibility and alerts.',
-      data: {
-        ...metadata,
-        logId: log.id,
-      },
+      id: entryId,
     };
   }
 
-  /**
-   * 2. Teacher views diary history
-   */
-  async getTeacherDiaryEntries(
-    teacherUserId: string,
-    query: { subjectId?: string; semester?: number },
-  ) {
-    const teacher = await this.getAuthorizedTeacher(teacherUserId);
-
-    const logs = await this.prisma.auditLog.findMany({
-      where: {
-        action: 'CLASS_DIARY_ENTRY',
-        actorId: teacher.id,
-      },
-      orderBy: { createdAt: 'desc' },
-      take: 100,
-    });
-
-    let entries = logs.map((l) => {
-      const meta = l.metadata as unknown as DiaryEntryMetadata;
-      return {
-        logId: l.id,
-        ...meta,
-      };
-    });
-
-    if (query.subjectId) {
-      entries = entries.filter((e) => e.subjectId === query.subjectId);
-    }
-    if (query.semester) {
-      entries = entries.filter((e) => e.semester === Number(query.semester));
-    }
-
-    return {
-      success: true,
-      total: entries.length,
-      data: entries,
-    };
-  }
-
-  /**
-   * 3. Student views their class diary entries
-   * Auto-filtered by student's department, shift, and semester
-   */
   async getStudentDiaryEntries(studentUserId: string, requestedSemester?: number) {
     const student = await this.prisma.user.findUnique({
       where: { id: studentUserId },
