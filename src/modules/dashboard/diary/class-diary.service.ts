@@ -146,13 +146,105 @@ export class ClassDiaryService {
       },
     });
 
+    // 2. Dispatch targeted in-app notification to students of this class
+    try {
+      let notifType: 'EXAM_ANNOUNCED' | 'LECTURE_NOTE_ADDED' | 'DIARY_ENTRY_ADDED' = 'DIARY_ENTRY_ADDED';
+      let notifTitle = `📖 Class Diary: ${subject.name}`;
+      let notifMessage = `${teacher.name} updated the class diary for ${subject.name} (${subject.code}). Today's topic: "${dto.topicsTaught}".`;
+
+      if (dto.hasExam) {
+        notifType = 'EXAM_ANNOUNCED';
+        notifTitle = `📝 Upcoming Exam: ${dto.examTitle || 'Class Test'}`;
+        const examDateFormatted = dto.examDate
+          ? new Date(dto.examDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+          : 'Soon';
+        notifMessage = `${teacher.name} announced "${dto.examTitle}" (${dto.examType || 'Exam'}) for ${subject.name} on ${examDateFormatted}. Syllabus: ${dto.examSyllabus || dto.topicsTaught}. Click to review details.`;
+      } else if (dto.classNoteUrl) {
+        notifType = 'LECTURE_NOTE_ADDED';
+        notifTitle = `📚 Lecture Notes: ${subject.name}`;
+        notifMessage = `${teacher.name} uploaded lecture notes "${dto.classNoteTitle || dto.chapter || 'Class Resource'}" for ${subject.name} (${subject.code}). Click to open lecture material.`;
+      }
+
+      await this.notificationService.sendTargetedNotification({
+        instituteId: profile.instituteId,
+        departmentId: profile.departmentId!,
+        semester: effectiveSemester,
+        shift: profile.shift || 'FIRST_SHIFT',
+        type: notifType,
+        title: notifTitle,
+        message: notifMessage,
+        route: '/dashboard/student/diary',
+        senderUserId: teacher.id,
+        senderName: teacher.name,
+        senderRole: 'TEACHER',
+        metadata: {
+          diaryId: entryId,
+          subjectId: subject.id,
+          subjectName: subject.name,
+          subjectCode: subject.code,
+          hasExam: !!dto.hasExam,
+          examTitle: dto.examTitle,
+          classNoteUrl: dto.classNoteUrl,
+        },
+      });
+    } catch {
+      // Non-blocking notification dispatch
+    }
+
     return {
       success: true,
       message: 'Class diary entry published successfully! Students of this class will receive instant visibility and alerts.',
-      id: entryId,
+      data: {
+        ...metadata,
+        logId: log.id,
+      },
     };
   }
 
+  /**
+   * 2. Teacher views diary history
+   */
+  async getTeacherDiaryEntries(
+    teacherUserId: string,
+    query: { subjectId?: string; semester?: number },
+  ) {
+    const teacher = await this.getAuthorizedTeacher(teacherUserId);
+
+    const logs = await this.prisma.auditLog.findMany({
+      where: {
+        action: 'CLASS_DIARY_ENTRY',
+        actorId: teacher.id,
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+
+    let entries = logs.map((l) => {
+      const meta = l.metadata as unknown as DiaryEntryMetadata;
+      return {
+        logId: l.id,
+        ...meta,
+      };
+    });
+
+    if (query.subjectId) {
+      entries = entries.filter((e) => e.subjectId === query.subjectId);
+    }
+    if (query.semester) {
+      entries = entries.filter((e) => e.semester === Number(query.semester));
+    }
+
+    return {
+      success: true,
+      total: entries.length,
+      data: entries,
+    };
+  }
+
+  /**
+   * 3. Student views their class diary entries
+   * Auto-filtered by student's department, shift, and semester
+   */
   async getStudentDiaryEntries(studentUserId: string, requestedSemester?: number) {
     const student = await this.prisma.user.findUnique({
       where: { id: studentUserId },
