@@ -67,4 +67,39 @@ export class PageGuideController {
    * 4. Admin: Create a new page documentation/guide
    */
   @Can(AdminPolicy, 'manageUsers')
+  @Post('admin/guides')
+  async createGuide(
+    @CurrentUser() user: AuthenticatedUserContext,
+    @Body() dto: CreatePageGuideDto,
+  ) {
+    return this.guideService.createPageGuide(user.id, dto);
+  }
+
+  /**
+   * 5. Admin: Update or customize documentation for any page
+   */
+  @Can(AdminPolicy, 'manageUsers')
+  @Patch('admin/guides/:pageKey')
+  async updateGuide(
+    @CurrentUser() user: AuthenticatedUserContext,
+    @Param('pageKey') pageKey: string,
+    @Body() dto: UpdatePageGuideDto,
+  ) {
+    return this.guideService.updatePageGuide(user.id, pageKey, dto);
+  }
+
+  @Can(AdminPolicy, 'manageUsers')
+  @Put('admin/guides/:pageKey')
+  async putGuide(
+    @CurrentUser() user: AuthenticatedUserContext,
+    @Param('pageKey') pageKey: string,
+    @Body() dto: UpdatePageGuideDto,
+  ) {
+    return this.guideService.updatePageGuide(user.id, pageKey, dto);
+  }
+
+  /**
+   * 6. Admin: Delete/reset custom documentation for a page
+   */
+  @Can(AdminPolicy, 'manageUsers')
 }
