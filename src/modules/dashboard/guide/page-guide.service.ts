@@ -282,4 +282,49 @@ export class PageGuideService {
   /**
    * 1. Get guide for a specific page key with strict role check
    */
+  async getPageGuide(pageKey: string, userRole?: string): Promise<PageGuideData> {
+    const customLog = await this.prisma.auditLog.findFirst({
+      where: {
+        action: 'PAGE_GUIDE_CONFIG',
+        entityId: pageKey,
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    let guide: PageGuideData;
+
+    if (customLog && customLog.metadata) {
+      guide = {
+        ...(customLog.metadata as unknown as PageGuideData),
+        customizedByAdmin: true,
+        updatedAt: customLog.createdAt.toISOString(),
+      };
+    } else if (DEFAULT_GUIDES[pageKey]) {
+      guide = DEFAULT_GUIDES[pageKey];
+    } else {
+      guide = {
+        pageKey,
+        title: `${pageKey.replace(/-/g, ' ').toUpperCase()} Guide`,
+        targetRole: 'ALL',
+        badge: 'Edunova Portal',
+        summary: `Help documentation and guidelines for ${pageKey}.`,
+        sections: [
+          {
+            title: 'General Instructions',
+            description: 'Use the controls on this page to manage your academic workflows.',
+            tips: ['Ensure your profile department and semester settings are accurate.'],
+          },
+        ],
+      };
+    }
+
+    // Enforce role-based isolation
+    this.assertRoleAccess(guide, userRole);
+
+    return guide;
+  }
+
+  /**
+   * 2. List available page guides strictly filtered by the user's role
+   */
 }
