@@ -220,3 +220,4 @@ export function generateMasterOverviewPdf(data: SubjectMasterOverviewData): Prom
     doc.end();
   });
 }
+
