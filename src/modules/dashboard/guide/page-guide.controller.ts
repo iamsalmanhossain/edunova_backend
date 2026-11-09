@@ -102,4 +102,11 @@ export class PageGuideController {
    * 6. Admin: Delete/reset custom documentation for a page
    */
   @Can(AdminPolicy, 'manageUsers')
+  @Delete('admin/guides/:pageKey')
+  async deleteGuide(
+    @CurrentUser() user: AuthenticatedUserContext,
+    @Param('pageKey') pageKey: string,
+  ) {
+    return this.guideService.deletePageGuide(user.id, pageKey);
+  }
 }
