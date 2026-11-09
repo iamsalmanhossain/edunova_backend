@@ -43,6 +43,9 @@ export interface SendTargetedNotificationDto {
   metadata?: Record<string, any>;
 }
 
+/**
+ * Automated Academic Notification Engine for Edunova IMS
+ */
 @Injectable()
 export class NotificationService {
   constructor(private readonly prisma: PrismaService) {}
