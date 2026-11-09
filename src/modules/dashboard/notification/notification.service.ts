@@ -199,4 +199,81 @@ export class NotificationService {
   /**
    * 4. Mark a single notification as read
    */
+  async markAsRead(userId: string, notificationId: string) {
+    const log = await this.prisma.auditLog.findFirst({
+      where: {
+        id: notificationId,
+        entityType: 'STUDENT_NOTIFICATION',
+        entityId: userId,
+      },
+    });
+
+    if (!log) {
+      throw new NotFoundException('Notification not found or access denied');
+    }
+
+    const currentMeta = (log.metadata as any) || {};
+    const updatedMeta = {
+      ...currentMeta,
+      isRead: true,
+      readAt: new Date().toISOString(),
+    };
+
+    await this.prisma.auditLog.update({
+      where: { id: notificationId },
+      data: { metadata: updatedMeta },
+    });
+
+    return {
+      success: true,
+      message: 'Notification marked as read',
+      data: {
+        id: notificationId,
+        isRead: true,
+        readAt: updatedMeta.readAt,
+      },
+    };
+  }
+
+  /**
+   * 5. Mark all unread notifications as read
+   */
+  async markAllAsRead(userId: string) {
+    const logs = await this.prisma.auditLog.findMany({
+      where: {
+        entityType: 'STUDENT_NOTIFICATION',
+        entityId: userId,
+      },
+      take: 150,
+    });
+
+    const unreadLogs = logs.filter((l) => !(l.metadata as any)?.isRead);
+    const now = new Date().toISOString();
+
+    await Promise.all(
+      unreadLogs.map((log) => {
+        const meta = (log.metadata as any) || {};
+        return this.prisma.auditLog.update({
+          where: { id: log.id },
+          data: {
+            metadata: {
+              ...meta,
+              isRead: true,
+              readAt: now,
+            },
+          },
+        });
+      }),
+    );
+
+    return {
+      success: true,
+      message: `Successfully marked ${unreadLogs.length} notifications as read.`,
+      updatedCount: unreadLogs.length,
+    };
+  }
+
+  /**
+   * 6. Delete a notification
+   */
 }
