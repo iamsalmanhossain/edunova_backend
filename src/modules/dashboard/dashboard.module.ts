@@ -38,6 +38,9 @@ import { ClassDiaryService } from './diary/class-diary.service.js';
 import { PageGuideController } from './guide/page-guide.controller.js';
 import { PageGuideService } from './guide/page-guide.service.js';
 
+import { NotificationController } from './notification/notification.controller.js';
+import { NotificationService } from './notification/notification.service.js';
+
 @Module({
   imports: [AuthModule, UserModule],
   controllers: [
@@ -53,6 +56,7 @@ import { PageGuideService } from './guide/page-guide.service.js';
     StudentResultController,
     ClassDiaryController,
     PageGuideController,
+    NotificationController,
   ],
   providers: [
     StudentDashboardService,
@@ -67,6 +71,7 @@ import { PageGuideService } from './guide/page-guide.service.js';
     StudentResultService,
     ClassDiaryService,
     PageGuideService,
+    NotificationService,
   ],
   exports: [
     StudentDashboardService,
@@ -81,6 +86,7 @@ import { PageGuideService } from './guide/page-guide.service.js';
     StudentResultService,
     ClassDiaryService,
     PageGuideService,
+    NotificationService,
   ],
 })
 export class DashboardModule {}
