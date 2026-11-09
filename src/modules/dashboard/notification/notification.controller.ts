@@ -44,4 +44,33 @@ export class NotificationController {
    * 3. Mark single notification as read
    */
   @Can.Anyone()
+  @Patch(':id/read')
+  async markAsRead(
+    @CurrentUser() user: AuthenticatedUserContext,
+    @Param('id') id: string,
+  ) {
+    return this.notificationService.markAsRead(user.id, id);
+  }
+
+  /**
+   * 4. Mark all notifications as read
+   */
+  @Can.Anyone()
+  @Patch('mark-all-read')
+  async markAllAsRead(@CurrentUser() user: AuthenticatedUserContext) {
+    return this.notificationService.markAllAsRead(user.id);
+  }
+
+  /**
+   * 5. Delete a notification
+   */
+  @Can.Anyone()
+  @Delete(':id')
+  async deleteNotification(
+    @CurrentUser() user: AuthenticatedUserContext,
+    @Param('id') id: string,
+  ) {
+    return this.notificationService.deleteNotification(user.id, id);
+  }
 }
+
