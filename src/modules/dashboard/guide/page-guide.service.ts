@@ -327,4 +327,38 @@ export class PageGuideService {
   /**
    * 2. List available page guides strictly filtered by the user's role
    */
+  async listAllGuides(userRole?: string): Promise<PageGuideData[]> {
+    // Gather default keys + any custom guides created by admin
+    const customEntries = await this.prisma.auditLog.findMany({
+      where: { action: 'PAGE_GUIDE_CONFIG' },
+      select: { entityId: true },
+      distinct: ['entityId'],
+    });
+
+    const allKeys = Array.from(
+      new Set([
+        ...Object.keys(DEFAULT_GUIDES),
+        ...customEntries
+          .map((e) => e.entityId)
+          .filter((id): id is string => Boolean(id)),
+      ]),
+    );
+
+    const guides: PageGuideData[] = [];
+
+    for (const key of allKeys) {
+      try {
+        const guide = await this.getPageGuide(key, userRole);
+        guides.push(guide);
+      } catch {
+        // Excluded due to role restriction or not found - skip silently
+      }
+    }
+
+    return guides;
+  }
+
+  /**
+   * 3. Admin creates a new page guide
+   */
 }
