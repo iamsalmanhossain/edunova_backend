@@ -147,6 +147,7 @@ export class ClassDiaryService {
     });
 
     // 2. Dispatch targeted in-app notification to students of this class
+    // Categorizes notification by exam announcement, lecture note upload, or diary entry
     try {
       let notifType: 'EXAM_ANNOUNCED' | 'LECTURE_NOTE_ADDED' | 'DIARY_ENTRY_ADDED' = 'DIARY_ENTRY_ADDED';
       let notifTitle = `📖 Class Diary: ${subject.name}`;
