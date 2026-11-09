@@ -361,4 +361,48 @@ export class PageGuideService {
   /**
    * 3. Admin creates a new page guide
    */
+  async createPageGuide(
+    adminUserId: string,
+    dto: CreatePageGuideDto,
+  ): Promise<{ success: boolean; message: string; data: PageGuideData }> {
+    const existing = await this.prisma.auditLog.findFirst({
+      where: {
+        action: 'PAGE_GUIDE_CONFIG',
+        entityId: dto.pageKey,
+      },
+    });
+
+    if (existing) {
+      throw new BadRequestException(
+        `Documentation with pageKey "${dto.pageKey}" already exists. Use PATCH /dashboard/admin/guides/${dto.pageKey} to update it.`,
+      );
+    }
+
+    const newGuide: PageGuideData = {
+      ...dto,
+      faqs: dto.faqs || dto.quickFaq,
+      customizedByAdmin: true,
+      updatedAt: new Date().toISOString(),
+    };
+
+    await this.prisma.auditLog.create({
+      data: {
+        actorId: adminUserId,
+        action: 'PAGE_GUIDE_CONFIG',
+        entityType: 'PAGE_GUIDE',
+        entityId: dto.pageKey,
+        metadata: newGuide as any,
+      },
+    });
+
+    return {
+      success: true,
+      message: `Documentation for "${dto.pageKey}" created successfully!`,
+      data: newGuide,
+    };
+  }
+
+  /**
+   * 4. Admin updates/customizes documentation for a page
+   */
 }
