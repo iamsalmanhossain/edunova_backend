@@ -25,8 +25,8 @@ export class CreateExamDto {
   subjectId!: string;
 
   @IsString()
-  @IsNotEmpty()
-  session!: string;
+  @IsOptional()
+  session?: string;
 
   @IsString()
   @IsNotEmpty()
