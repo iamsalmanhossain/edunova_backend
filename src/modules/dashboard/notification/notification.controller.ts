@@ -11,6 +11,9 @@ import { Can } from '@nestjs/authorization';
 import type { AuthenticatedUserContext } from '../../auth/auth.constants.js';
 import { NotificationService } from './notification.service.js';
 
+/**
+ * Student In-App Academic Notification Controller
+ */
 @Controller(['notifications', 'api/v1/notifications', 'dashboard/notifications', 'api/v1/dashboard/notifications'])
 export class NotificationController {
   constructor(private readonly notificationService: NotificationService) {}
