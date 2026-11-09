@@ -322,6 +322,37 @@ export class TeacherMarksService {
       },
     });
 
+    // Dispatch targeted notification to students of this class if published
+    if (dto.publish) {
+      try {
+        await this.notificationService.sendTargetedNotification({
+          instituteId: teacherProfile.instituteId,
+          departmentId: teacherProfile.departmentId,
+          semester: effectiveSemester,
+          shift: exam.shift,
+          type: 'RESULT_PUBLISHED',
+          title: `🎯 Result Published: ${exam.name}`,
+          message: `Marks for "${subject.name} (${subject.code})" have been published by ${teacherUser.name}. Tap to view your score and letter grade.`,
+          route: '/dashboard/student/results',
+          senderUserId: teacherUser.id,
+          senderName: teacherUser.name,
+          senderRole: 'TEACHER',
+          metadata: {
+            examId: exam.id,
+            examName: exam.name,
+            examType: exam.examType,
+            subjectId: subject.id,
+            subjectName: subject.name,
+            subjectCode: subject.code,
+            semester: exam.semester,
+            shift: exam.shift,
+          },
+        });
+      } catch {
+        // Non-blocking notification
+      }
+    }
+
     return {
       message: dto.publish
         ? `Result for "${exam.name}" submitted and published successfully. Students can now view their marks.`
