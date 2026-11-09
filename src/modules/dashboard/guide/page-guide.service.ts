@@ -405,4 +405,41 @@ export class PageGuideService {
   /**
    * 4. Admin updates/customizes documentation for a page
    */
+  async updatePageGuide(
+    adminUserId: string,
+    pageKey: string,
+    dto: UpdatePageGuideDto,
+  ): Promise<{ success: boolean; message: string; data: PageGuideData }> {
+    // Admin can update any guide
+    const existing = await this.getPageGuide(pageKey, 'ADMIN');
+
+    const updated: PageGuideData = {
+      ...existing,
+      ...dto,
+      faqs: dto.faqs || dto.quickFaq || existing.faqs || existing.quickFaq,
+      pageKey,
+      customizedByAdmin: true,
+      updatedAt: new Date().toISOString(),
+    };
+
+    await this.prisma.auditLog.create({
+      data: {
+        actorId: adminUserId,
+        action: 'PAGE_GUIDE_CONFIG',
+        entityType: 'PAGE_GUIDE',
+        entityId: pageKey,
+        metadata: updated as any,
+      },
+    });
+
+    return {
+      success: true,
+      message: `Documentation for "${pageKey}" updated successfully!`,
+      data: updated,
+    };
+  }
+
+  /**
+   * 5. Admin deletes / resets custom documentation for a page
+   */
 }
