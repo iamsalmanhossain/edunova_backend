@@ -30,7 +30,7 @@ export class ImportExcelResultDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @Max(8)
+  @Max(7, { message: 'semester must not be greater than 7' })
   semester!: number;
 
   @IsString()
