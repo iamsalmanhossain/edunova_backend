@@ -27,8 +27,8 @@ export class CreateSubjectDto {
 
   @IsInt()
   @Min(1)
-  @Max(8)
-  semester: number; // 1 to 8
+  @Max(7, { message: 'semester must not be greater than 7' })
+  semester: number; // 1 to 7
 
   @IsNumber()
   @IsOptional()
