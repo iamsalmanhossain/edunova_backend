@@ -212,6 +212,14 @@ export class TeacherAttendanceService {
       },
     });
 
+    if (existingSession) {
+      const typeLabel = sessionType === 'PRACTICAL' ? 'Practical (ব্যবহারিক)' : 'Theory (তত্ত্বীয়)';
+      const formattedDate = dto.date.split('T')[0];
+      throw new ConflictException(
+        `এই তারিখে (${formattedDate}) '${subject.name}' বিষয়ের ${typeLabel} উপস্থিতি ইতিমধ্যে গ্রহণ করা হয়েছে। একই তারিখে একই বিষয়ের পুনরাবৃত্ত উপস্থিতি গ্রহণযোগ্য নয়।`,
+      );
+    }
+
     // 4. Verify all student IDs belong to Teacher's authorized scope
     const eligibleStudents = await this.prisma.studentProfile.findMany({
       where: {
@@ -247,27 +255,10 @@ export class TeacherAttendanceService {
       submittedIds.add(rec.studentId);
     }
 
-    // 5. Atomic transaction to create or update session and all records
-    const session = await this.prisma.$transaction(async (tx) => {
-      let targetSessionId: string;
-
-      if (existingSession) {
-        // Update existing session
-        await tx.attendanceSession.update({
-          where: { id: existingSession.id },
-          data: {
-            teacherId: profile.id,
-            status: 'FINALIZED',
-            remarks: dto.remarks?.trim() || null,
-          },
-        });
-        targetSessionId = existingSession.id;
-
-        // Delete old records to update with new roll call
-        await tx.attendanceRecord.deleteMany({
-          where: { sessionId: existingSession.id },
-        });
-      } else {
+    // 5. Atomic transaction to create session and all records
+    let session;
+    try {
+      session = await this.prisma.$transaction(async (tx) => {
         const createdSession = await tx.attendanceSession.create({
           data: {
             instituteId: profile.instituteId,
@@ -282,26 +273,36 @@ export class TeacherAttendanceService {
             remarks: dto.remarks?.trim() || null,
           },
         });
-        targetSessionId = createdSession.id;
+
+        const targetSessionId = createdSession.id;
+
+        await tx.attendanceRecord.createMany({
+          data: dto.records.map((r) => ({
+            sessionId: targetSessionId,
+            studentId: r.studentId,
+            status: r.status as any,
+            remarks: r.remarks?.trim() || null,
+          })),
+        });
+
+        return tx.attendanceSession.findUnique({
+          where: { id: targetSessionId },
+          include: {
+            subject: { select: { id: true, name: true, code: true, semester: true } },
+            _count: { select: { records: true } },
+          },
+        });
+      });
+    } catch (err: any) {
+      if (err.code === 'P2002') {
+        const typeLabel = sessionType === 'PRACTICAL' ? 'Practical (ব্যবহারিক)' : 'Theory (তত্ত্বীয়)';
+        const formattedDate = dto.date.split('T')[0];
+        throw new ConflictException(
+          `এই তারিখে (${formattedDate}) '${subject.name}' বিষয়ের ${typeLabel} উপস্থিতি ইতিমধ্যে গ্রহণ করা হয়েছে। একই তারিখে একই বিষয়ের পুনরাবৃত্ত উপস্থিতি গ্রহণযোগ্য নয়।`,
+        );
       }
-
-      await tx.attendanceRecord.createMany({
-        data: dto.records.map((r) => ({
-          sessionId: targetSessionId,
-          studentId: r.studentId,
-          status: r.status as any,
-          remarks: r.remarks?.trim() || null,
-        })),
-      });
-
-      return tx.attendanceSession.findUnique({
-        where: { id: targetSessionId },
-        include: {
-          subject: { select: { id: true, name: true, code: true, semester: true } },
-          _count: { select: { records: true } },
-        },
-      });
-    });
+      throw err;
+    }
 
     const presentCount = dto.records.filter((r) => r.status === 'PRESENT').length;
     const absentCount = dto.records.filter((r) => r.status === 'ABSENT').length;
