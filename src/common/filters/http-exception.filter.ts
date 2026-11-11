@@ -32,9 +32,11 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         error = obj.error || 'Error';
       }
     } else if (exception instanceof Error) {
-      // Do not leak raw database/runtime errors in production
       this.logger.error(`Unhandled Exception: ${exception.message}`, exception.stack);
-      message = 'An unexpected error occurred. Please try again later.';
+      message =
+        process.env.NODE_ENV === 'production'
+          ? 'An unexpected error occurred. Please try again later.'
+          : exception.message;
     }
 
     response.status(status).json({

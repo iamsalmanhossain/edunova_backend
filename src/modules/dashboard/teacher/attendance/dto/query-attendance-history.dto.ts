@@ -21,7 +21,7 @@ export class QueryAttendanceHistoryDto {
 
   @IsInt()
   @Min(1)
-  @Max(8)
+  @Max(7, { message: 'semester must not be greater than 7' })
   @Type(() => Number)
   @IsOptional()
   semester?: number;

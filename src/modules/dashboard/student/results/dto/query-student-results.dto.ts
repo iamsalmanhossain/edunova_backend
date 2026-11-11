@@ -5,7 +5,7 @@ import { ExamType } from '@prisma/client';
 export class QueryStudentResultsDto {
   @IsInt()
   @Min(1)
-  @Max(8)
+  @Max(7, { message: 'semester must not be greater than 7' })
   @IsOptional()
   @Type(() => Number)
   semester?: number;

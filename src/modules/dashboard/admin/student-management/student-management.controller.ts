@@ -1,4 +1,17 @@
-import { Body, Controller, Get, Param, Patch, Post, Put, Query, Req } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Patch,
+  Post,
+  Put,
+  Query,
+  Req,
+} from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
 import type { Request } from 'express';
@@ -76,6 +89,22 @@ export class StudentManagementController {
       admin,
       id,
       dto,
+      req.ip,
+      req.headers['user-agent'],
+    );
+  }
+
+  @Can(AdminPolicy, 'manageUsers')
+  @Delete('students/:id')
+  @HttpCode(HttpStatus.OK)
+  async deleteStudent(
+    @CurrentUser() admin: AuthenticatedUserContext,
+    @Param('id') id: string,
+    @Req() req: Request,
+  ) {
+    return this.studentManagementService.deleteStudent(
+      admin,
+      id,
       req.ip,
       req.headers['user-agent'],
     );

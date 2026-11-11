@@ -14,27 +14,89 @@ import {
 } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import * as argon2 from 'argon2';
+import { randomUUID } from 'crypto';
 
 const adapter = new PrismaPg({
   connectionString: process.env.DATABASE_URL!,
 });
 const prisma = new PrismaClient({ adapter });
 
-async function main() {
-  console.log('🌱 Starting database seeding...');
+// Bengali first and last names for generating realistic student rosters
+const FIRST_NAMES_MALE = [
+  'Md. Salman', 'Tanvir Hasan', 'Arifur Rahman', 'Mehedi Hasan', 'Shahadat',
+  'Rakibul Islam', 'Mahfuzur', 'Nazmul Huda', 'Sabbir Ahmed', 'Fahim',
+  'Shakil Ahmed', 'Rafiul Islam', 'Imran Hossain', 'Nahid Hasan', 'Sohanur',
+  'Ashiqur Rahman', 'Jubayer Ahmed', 'Kamrul Hasan', 'Mizanur Rahman', 'Al-Amin',
+  'Rashedul Islam', 'Tariqul Islam', 'Nayeem', 'Shuvo', 'Hasan Mahmud',
+];
 
-  // Hash standard password for all seeded users
+const FIRST_NAMES_FEMALE = [
+  'Ayesha', 'Sadia', 'Fatema', 'Nusrat Jahan', 'Samia Akter',
+  'Sumaiya', 'Mst. Jannatul', 'Tahmina', 'Israt Jahan', 'Rina Akter',
+  'Farhana', 'Sharmin', 'Nigar Sultana', 'Tania Sultana', 'Sabrina',
+  'Humaira', 'Marufa', 'Khadija', 'Tasnim', 'Rokeya',
+];
+
+const LAST_NAMES = [
+  'Hossain', 'Ahmed', 'Rahman', 'Islam', 'Ali', 'Khan', 'Sarker',
+  'Chowdhury', 'Miah', 'Sheikh', 'Bhuiyan', 'Akter', 'Khatun', 'Hasan',
+];
+
+const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'];
+
+function getRandomElement<T>(arr: T[]): T {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+function calcGrade(obtainedMarks: number) {
+  if (obtainedMarks >= 80) return { grade: 'A+', gp: 4.0 };
+  if (obtainedMarks >= 75) return { grade: 'A', gp: 3.75 };
+  if (obtainedMarks >= 70) return { grade: 'A-', gp: 3.5 };
+  if (obtainedMarks >= 65) return { grade: 'B+', gp: 3.25 };
+  if (obtainedMarks >= 60) return { grade: 'B', gp: 3.0 };
+  if (obtainedMarks >= 55) return { grade: 'B-', gp: 2.75 };
+  if (obtainedMarks >= 50) return { grade: 'C+', gp: 2.5 };
+  if (obtainedMarks >= 45) return { grade: 'C', gp: 2.25 };
+  if (obtainedMarks >= 40) return { grade: 'D', gp: 2.0 };
+  return { grade: 'F', gp: 0.0 };
+}
+
+async function main() {
+  console.log('🌱 Starting EduNova database seeding...');
+
+  console.log('🧹 Cleaning existing database records...');
+  await prisma.$executeRawUnsafe(`
+    TRUNCATE TABLE 
+      "attendance_records",
+      "attendance_sessions",
+      "student_marks",
+      "exams",
+      "audit_logs",
+      "auth_sessions",
+      "password_reset_tokens",
+      "email_verification_tokens",
+      "student_profiles",
+      "teacher_profiles",
+      "institute_departments",
+      "subjects",
+      "departments",
+      "users",
+      "institutes"
+    CASCADE;
+  `);
+  console.log('✨ All old data truncated successfully.');
+
+  // Standard password for all seeded users
   const defaultPassword = 'Password123!';
   const passwordHash = await argon2.hash(defaultPassword, {
     type: argon2.argon2id,
   });
 
   // ==========================================
-  // 1. Seed 2 Institutes
+  // 1. Seed Kishoreganj Polytechnic Institute (ONLY)
   // ==========================================
-  console.log('🏫 Seeding Institutes...');
+  console.log('🏫 Seeding Kishoreganj Polytechnic Institute...');
 
-  // Target Institute 1: Kishoreganj Polytechnic Institute (exact UUID)
   const targetKipiId = 'a26f5d5c-08d5-4dcd-9d2b-41944d52a14b';
   let kipi = await prisma.institute.findFirst({
     where: {
@@ -50,7 +112,7 @@ async function main() {
         code: 'KIPI',
         division: 'Dhaka',
         district: 'Kishoreganj',
-        address: 'Korimganj, Kishoreganj, Bangladesh',
+        address: 'Karimganj, Kishoreganj, Bangladesh',
         website: 'https://kishoreganj.polytech.gov.bd',
         isActive: true,
       },
@@ -63,62 +125,89 @@ async function main() {
         code: 'KIPI',
         division: 'Dhaka',
         district: 'Kishoreganj',
-        address: 'Korimganj, Kishoreganj, Bangladesh',
+        address: 'Karimganj, Kishoreganj, Bangladesh',
         website: 'https://kishoreganj.polytech.gov.bd',
         isActive: true,
       },
     });
   }
 
-  // Institute 2: Dhaka Polytechnic Institute
-  const dpi = await prisma.institute.upsert({
-    where: { code: 'DPI' },
+  console.log(`✅ Institute ready: ${kipi.name} (${kipi.code})`);
+
+  // ==========================================
+  // 2. Seed Super Admin & Institute Admin
+  // ==========================================
+  console.log('👑 Seeding Super Admin and Institute Admin...');
+
+  // Super Admin
+  await prisma.user.upsert({
+    where: { email: 'admin@edunova.com' },
     update: {
-      name: 'Dhaka Polytechnic Institute',
-      division: 'Dhaka',
-      district: 'Dhaka',
-      address: 'Tejgaon, Dhaka-1208, Bangladesh',
-      website: 'https://dpi.gov.bd',
-      isActive: true,
+      name: 'System Super Administrator',
+      password: passwordHash,
+      role: UserRole.SUPER_ADMIN,
+      status: AccountStatus.ACTIVE,
+      emailVerifiedAt: new Date(),
     },
     create: {
-      name: 'Dhaka Polytechnic Institute',
-      code: 'DPI',
-      division: 'Dhaka',
-      district: 'Dhaka',
-      address: 'Tejgaon, Dhaka-1208, Bangladesh',
-      website: 'https://dpi.gov.bd',
-      isActive: true,
+      name: 'System Super Administrator',
+      email: 'admin@edunova.com',
+      phone: '+8801700000001',
+      password: passwordHash,
+      role: UserRole.SUPER_ADMIN,
+      status: AccountStatus.ACTIVE,
+      emailVerifiedAt: new Date(),
     },
   });
 
-  console.log(`✅ Seeded 2 Institutes: ${kipi.name} (${kipi.code}) & ${dpi.name} (${dpi.code})`);
+  // Institute Admin for KIPI
+  await prisma.user.upsert({
+    where: { email: 'kipi.admin@edunova.com' },
+    update: {
+      name: 'KIPI Campus Administrator',
+      password: passwordHash,
+      role: UserRole.ADMIN,
+      status: AccountStatus.ACTIVE,
+      emailVerifiedAt: new Date(),
+    },
+    create: {
+      name: 'KIPI Campus Administrator',
+      email: 'kipi.admin@edunova.com',
+      phone: '+8801700000002',
+      password: passwordHash,
+      role: UserRole.ADMIN,
+      status: AccountStatus.ACTIVE,
+      emailVerifiedAt: new Date(),
+    },
+  });
+
+  console.log('✅ Seeded Super Admin (admin@edunova.com) & Institute Admin (kipi.admin@edunova.com)');
 
   // ==========================================
-  // 2. Seed 4 Departments
+  // 3. Seed Exactly 4 Departments: CST, ENT, FOOD, RAC
   // ==========================================
-  console.log('🏢 Seeding 4 Departments...');
+  console.log('🏢 Seeding 4 Departments (CST, ENT, FOOD, RAC)...');
 
   const departmentsData = [
     {
-      name: 'Computer Science & Technology',
       code: 'CST',
-      description: 'Department of Computer Science & Technology focusing on software, networks, and AI.',
+      name: 'Computer Science & Technology',
+      description: 'Department of Computer Science & Technology focusing on software development, computer networks, AI and system administration.',
     },
     {
-      name: 'Electrical Technology',
-      code: 'ET',
-      description: 'Department of Electrical Technology focusing on power systems, machines, and electronics.',
+      code: 'ENT',
+      name: 'Electronics Technology',
+      description: 'Department of Electronics Technology covering analog & digital circuits, microprocessors, telecommunications, and robotics.',
     },
     {
-      name: 'Civil Technology',
-      code: 'CT',
-      description: 'Department of Civil Technology covering structural engineering, surveying, and construction.',
+      code: 'FOOD',
+      name: 'Food Technology',
+      description: 'Department of Food Technology emphasizing food chemistry, microbiology, food processing, quality control, and safety compliance.',
     },
     {
-      name: 'Mechanical Technology',
-      code: 'MT',
-      description: 'Department of Mechanical Technology covering thermodynamics, robotics, and manufacturing.',
+      code: 'RAC',
+      name: 'Refrigeration & Air Conditioning Technology',
+      description: 'Department of Refrigeration and Air Conditioning Technology covering HVAC systems, thermal dynamics, commercial refrigeration, and energy management.',
     },
   ];
 
@@ -139,7 +228,7 @@ async function main() {
     });
     departments[dept.code] = record;
 
-    // Link department to both institutes
+    // Link department to KIPI
     await prisma.instituteDepartment.upsert({
       where: {
         instituteId_departmentId: {
@@ -154,74 +243,140 @@ async function main() {
         isActive: true,
       },
     });
-
-    await prisma.instituteDepartment.upsert({
-      where: {
-        instituteId_departmentId: {
-          instituteId: dpi.id,
-          departmentId: record.id,
-        },
-      },
-      update: { isActive: true },
-      create: {
-        instituteId: dpi.id,
-        departmentId: record.id,
-        isActive: true,
-      },
-    });
   }
 
-  console.log('✅ Seeded 4 Departments and linked them to both institutes');
+  console.log('✅ Seeded 4 Departments and linked to Kishoreganj Polytechnic Institute');
 
   // ==========================================
-  // 3. Seed 30 Subjects Across 4 Departments
+  // 4. Seed 2-3 Subjects per Semester (Semesters 1 to 7) for Each Department
+  // (NO 8th semester subjects!)
   // ==========================================
-  console.log('📚 Seeding 30 Subjects across 4 Departments...');
+  console.log('📚 Seeding Subjects across 7 Semesters for all 4 Departments...');
 
   const subjectsData = [
-    // 1. CST - 11 Subjects
+    // ----------------------------------------
+    // CST: Computer Science & Technology (Sem 1-7)
+    // ----------------------------------------
     { dept: 'CST', code: '66611', name: 'Computer Application', semester: 1, credit: 2.0 },
+    { dept: 'CST', code: '65911', name: 'Mathematics I', semester: 1, credit: 3.0 },
+    { dept: 'CST', code: '65812', name: 'Physical Education & Life Skill', semester: 1, credit: 1.0 },
+
     { dept: 'CST', code: '66621', name: 'Electrical Engineering Fundamental', semester: 2, credit: 3.0 },
     { dept: 'CST', code: '65921', name: 'Mathematics II', semester: 2, credit: 3.0 },
-    { dept: 'CST', code: '65922', name: 'Physics II', semester: 2, credit: 3.0 },
     { dept: 'CST', code: '65712', name: 'English II', semester: 2, credit: 2.0 },
+
     { dept: 'CST', code: '66631', name: 'Programming in Python', semester: 3, credit: 3.0 },
-    { dept: 'CST', code: '66641', name: 'Data Structure & Algorithms', semester: 4, credit: 3.0 },
+    { dept: 'CST', code: '66632', name: 'Digital Electronics', semester: 3, credit: 3.0 },
+    { dept: 'CST', code: '65931', name: 'Mathematics III', semester: 3, credit: 3.0 },
+
+    { dept: 'CST', code: '66641', name: 'Data Structure & Algorithms', semester: 4, credit: 4.0 },
     { dept: 'CST', code: '66642', name: 'Web Development Basics', semester: 4, credit: 3.0 },
+    { dept: 'CST', code: '66643', name: 'Object Oriented Programming with Java', semester: 4, credit: 3.0 },
+
     { dept: 'CST', code: '66651', name: 'Database Management Systems', semester: 5, credit: 4.0 },
+    { dept: 'CST', code: '66652', name: 'Operating System & Linux Administration', semester: 5, credit: 3.0 },
+    { dept: 'CST', code: '66653', name: 'Computer Architecture & Microprocessor', semester: 5, credit: 3.0 },
+
     { dept: 'CST', code: '66661', name: 'Computer Communication & Networking', semester: 6, credit: 4.0 },
-    { dept: 'CST', code: '66671', name: 'Software Engineering', semester: 7, credit: 3.0 },
+    { dept: 'CST', code: '66662', name: 'Advanced Web Application Engineering', semester: 6, credit: 3.0 },
+    { dept: 'CST', code: '66663', name: 'Microcontroller & Embedded Systems', semester: 6, credit: 3.0 },
 
-    // 2. ET - 11 Subjects
-    { dept: 'ET', code: '66711', name: 'Basic Electricity', semester: 1, credit: 3.0 },
-    { dept: 'ET', code: '66721', name: 'Electrical Circuits I', semester: 2, credit: 3.0 },
-    { dept: 'ET', code: '65921', name: 'Mathematics II', semester: 2, credit: 3.0 },
-    { dept: 'ET', code: '65922', name: 'Physics II', semester: 2, credit: 3.0 },
-    { dept: 'ET', code: '65712', name: 'English II', semester: 2, credit: 2.0 },
-    { dept: 'ET', code: '66731', name: 'Electrical Circuits II', semester: 3, credit: 3.0 },
-    { dept: 'ET', code: '66732', name: 'Electrical Appliances', semester: 3, credit: 2.0 },
-    { dept: 'ET', code: '66741', name: 'Electrical Machines I', semester: 4, credit: 4.0 },
-    { dept: 'ET', code: '66751', name: 'Electrical Machines II', semester: 5, credit: 4.0 },
-    { dept: 'ET', code: '66761', name: 'Power System I', semester: 6, credit: 3.0 },
-    { dept: 'ET', code: '66771', name: 'Switchgear & Protection', semester: 7, credit: 4.0 },
+    { dept: 'CST', code: '66671', name: 'Software Engineering & Agile Project Management', semester: 7, credit: 4.0 },
+    { dept: 'CST', code: '66672', name: 'Cyber Security & Network Defense', semester: 7, credit: 3.0 },
+    { dept: 'CST', code: '66673', name: 'Cloud Computing & Applied AI', semester: 7, credit: 3.0 },
 
-    // 3. CT - 7 Subjects
-    { dept: 'CT', code: '66411', name: 'Civil Engineering Materials', semester: 1, credit: 3.0 },
-    { dept: 'CT', code: '66421', name: 'Civil Engineering Drawing', semester: 2, credit: 2.0 },
-    { dept: 'CT', code: '66431', name: 'Surveying I', semester: 3, credit: 3.0 },
-    { dept: 'CT', code: '66441', name: 'Surveying II', semester: 4, credit: 3.0 },
-    { dept: 'CT', code: '66442', name: 'Theory of Structure', semester: 4, credit: 3.0 },
-    { dept: 'CT', code: '66451', name: 'Foundation Engineering', semester: 5, credit: 4.0 },
-    { dept: 'CT', code: '66461', name: 'Transportation Engineering I', semester: 6, credit: 3.0 },
+    // ----------------------------------------
+    // ENT: Electronics Technology (Sem 1-7)
+    // ----------------------------------------
+    { dept: 'ENT', code: '66811', name: 'Basic Electronics', semester: 1, credit: 3.0 },
+    { dept: 'ENT', code: '65911', name: 'Mathematics I', semester: 1, credit: 3.0 },
+    { dept: 'ENT', code: '66712', name: 'Electrical Engineering Materials', semester: 1, credit: 2.0 },
 
-    // 4. MT - 7 Subjects
-    { dept: 'MT', code: '67011', name: 'Mechanical Engineering Fundamentals', semester: 1, credit: 3.0 },
-    { dept: 'MT', code: '67021', name: 'Engineering Drawing (Mechanical)', semester: 2, credit: 2.0 },
-    { dept: 'MT', code: '67031', name: 'Thermodynamics & Heat Engine', semester: 3, credit: 3.0 },
-    { dept: 'MT', code: '67041', name: 'Foundry & Welding Practice', semester: 4, credit: 3.0 },
-    { dept: 'MT', code: '67042', name: 'Fluid Mechanics & Machinery', semester: 4, credit: 3.0 },
-    { dept: 'MT', code: '67051', name: 'Machine Tool Practice', semester: 5, credit: 4.0 },
-    { dept: 'MT', code: '67061', name: 'Advanced Welding & Fabrication', semester: 6, credit: 3.0 },
+    { dept: 'ENT', code: '66821', name: 'Analog Electronics I', semester: 2, credit: 3.0 },
+    { dept: 'ENT', code: '65921', name: 'Mathematics II', semester: 2, credit: 3.0 },
+    { dept: 'ENT', code: '65712', name: 'English II', semester: 2, credit: 2.0 },
+
+    { dept: 'ENT', code: '66831', name: 'Analog Electronics II', semester: 3, credit: 3.0 },
+    { dept: 'ENT', code: '66832', name: 'Electronic Measurement & Instruments', semester: 3, credit: 3.0 },
+    { dept: 'ENT', code: '65931', name: 'Mathematics III', semester: 3, credit: 3.0 },
+
+    { dept: 'ENT', code: '66841', name: 'Digital Electronics I', semester: 4, credit: 3.0 },
+    { dept: 'ENT', code: '66842', name: 'PCB Design & Prototyping', semester: 4, credit: 2.0 },
+    { dept: 'ENT', code: '66843', name: 'Audio & Video Engineering', semester: 4, credit: 3.0 },
+
+    { dept: 'ENT', code: '66851', name: 'Digital Electronics II', semester: 5, credit: 3.0 },
+    { dept: 'ENT', code: '66852', name: 'Microprocessor & Interfacing', semester: 5, credit: 4.0 },
+    { dept: 'ENT', code: '66853', name: 'Industrial Electronics & Power Control', semester: 5, credit: 3.0 },
+
+    { dept: 'ENT', code: '66861', name: 'Telecommunication Networks', semester: 6, credit: 4.0 },
+    { dept: 'ENT', code: '66862', name: 'Microwave & Satellite Communication', semester: 6, credit: 3.0 },
+    { dept: 'ENT', code: '66863', name: 'Biomedical Instruments & Devices', semester: 6, credit: 3.0 },
+
+    { dept: 'ENT', code: '66871', name: 'VLSI & Embedded System Design', semester: 7, credit: 4.0 },
+    { dept: 'ENT', code: '66872', name: 'Optical Fiber Communication', semester: 7, credit: 3.0 },
+    { dept: 'ENT', code: '66873', name: 'Robotics & Industrial Automation', semester: 7, credit: 3.0 },
+
+    // ----------------------------------------
+    // FOOD: Food Technology (Sem 1-7)
+    // ----------------------------------------
+    { dept: 'FOOD', code: '66911', name: 'Introduction to Food Technology', semester: 1, credit: 3.0 },
+    { dept: 'FOOD', code: '65911', name: 'Mathematics I', semester: 1, credit: 3.0 },
+    { dept: 'FOOD', code: '65913', name: 'Chemistry I', semester: 1, credit: 3.0 },
+
+    { dept: 'FOOD', code: '66921', name: 'Food Chemistry I', semester: 2, credit: 3.0 },
+    { dept: 'FOOD', code: '65921', name: 'Mathematics II', semester: 2, credit: 3.0 },
+    { dept: 'FOOD', code: '65712', name: 'English II', semester: 2, credit: 2.0 },
+
+    { dept: 'FOOD', code: '66931', name: 'Food Microbiology', semester: 3, credit: 3.0 },
+    { dept: 'FOOD', code: '66932', name: 'Post-Harvest Technology', semester: 3, credit: 3.0 },
+    { dept: 'FOOD', code: '66933', name: 'Food Biochemistry & Human Nutrition', semester: 3, credit: 3.0 },
+
+    { dept: 'FOOD', code: '66941', name: 'Fruits & Vegetables Processing', semester: 4, credit: 4.0 },
+    { dept: 'FOOD', code: '66942', name: 'Food Analysis & Quality Control I', semester: 4, credit: 3.0 },
+    { dept: 'FOOD', code: '66943', name: 'Food Engineering Fundamentals', semester: 4, credit: 3.0 },
+
+    { dept: 'FOOD', code: '66951', name: 'Grain & Bakery Technology', semester: 5, credit: 4.0 },
+    { dept: 'FOOD', code: '66952', name: 'Dairy & Dairy Products Technology', semester: 5, credit: 3.0 },
+    { dept: 'FOOD', code: '66953', name: 'Food Fermentation Technology', semester: 5, credit: 3.0 },
+
+    { dept: 'FOOD', code: '66961', name: 'Meat, Poultry & Fish Processing', semester: 6, credit: 4.0 },
+    { dept: 'FOOD', code: '66962', name: 'Beverage & Confectionery Technology', semester: 6, credit: 3.0 },
+    { dept: 'FOOD', code: '66963', name: 'Food Packaging Technology', semester: 6, credit: 3.0 },
+
+    { dept: 'FOOD', code: '66971', name: 'Food Plant Sanitation & HACCP', semester: 7, credit: 4.0 },
+    { dept: 'FOOD', code: '66972', name: 'Food Safety, Regulations & Standards', semester: 7, credit: 3.0 },
+    { dept: 'FOOD', code: '66973', name: 'Food Plant Design & Waste Management', semester: 7, credit: 3.0 },
+
+    // ----------------------------------------
+    // RAC: Refrigeration & Air Conditioning Technology (Sem 1-7)
+    // ----------------------------------------
+    { dept: 'RAC', code: '67211', name: 'Basic Refrigeration & Air Conditioning', semester: 1, credit: 3.0 },
+    { dept: 'RAC', code: '65911', name: 'Mathematics I', semester: 1, credit: 3.0 },
+    { dept: 'RAC', code: '67012', name: 'Mechanical Workshop Practice', semester: 1, credit: 2.0 },
+
+    { dept: 'RAC', code: '67221', name: 'Thermodynamics of RAC Systems', semester: 2, credit: 3.0 },
+    { dept: 'RAC', code: '65921', name: 'Mathematics II', semester: 2, credit: 3.0 },
+    { dept: 'RAC', code: '65712', name: 'English II', semester: 2, credit: 2.0 },
+
+    { dept: 'RAC', code: '67231', name: 'RAC Electrical Circuits & Controls', semester: 3, credit: 3.0 },
+    { dept: 'RAC', code: '67232', name: 'Heat Transfer & Psychrometrics', semester: 3, credit: 3.0 },
+    { dept: 'RAC', code: '67233', name: 'RAC Engineering Drawing & CAD', semester: 3, credit: 2.0 },
+
+    { dept: 'RAC', code: '67241', name: 'Domestic Refrigeration Systems', semester: 4, credit: 4.0 },
+    { dept: 'RAC', code: '67242', name: 'Commercial Refrigeration Systems', semester: 4, credit: 3.0 },
+    { dept: 'RAC', code: '67243', name: 'Piping, Duct Design & Air Distribution', semester: 4, credit: 3.0 },
+
+    { dept: 'RAC', code: '67251', name: 'Comfort & Automobile Air Conditioning', semester: 5, credit: 4.0 },
+    { dept: 'RAC', code: '67252', name: 'Industrial Refrigeration & Cold Storage', semester: 5, credit: 3.0 },
+    { dept: 'RAC', code: '67253', name: 'Compressors, Condensers & Evaporators', semester: 5, credit: 3.0 },
+
+    { dept: 'RAC', code: '67261', name: 'Central Air Conditioning Plants', semester: 6, credit: 4.0 },
+    { dept: 'RAC', code: '67262', name: 'Refrigerant Safety & Environmental Standards', semester: 6, credit: 3.0 },
+    { dept: 'RAC', code: '67263', name: 'RAC Control Systems & Automation', semester: 6, credit: 3.0 },
+
+    { dept: 'RAC', code: '67271', name: 'Cryogenics & Low Temperature Refrigeration', semester: 7, credit: 4.0 },
+    { dept: 'RAC', code: '67272', name: 'RAC Plant Maintenance & Troubleshooting', semester: 7, credit: 3.0 },
+    { dept: 'RAC', code: '67273', name: 'HVAC Design, Energy Efficiency & Green Building', semester: 7, credit: 3.0 },
   ];
 
   for (const sub of subjectsData) {
@@ -248,19 +403,19 @@ async function main() {
     });
   }
 
-  console.log(`✅ Seeded ${subjectsData.length} Subjects (8 CST, 8 ET, 7 CT, 7 MT)`);
+  console.log(`✅ Seeded ${subjectsData.length} Subjects across Semesters 1 to 7 (21 per dept)`);
 
   // ==========================================
-  // 4. Seed 5 Teachers
+  // 5. Seed Exactly 8 Teachers: 4 Departments x 2 Shifts
   // ==========================================
-  console.log('👨‍🏫 Seeding 5 Teachers...');
+  console.log('👨‍🏫 Seeding exactly 8 Teachers across 4 Departments and 2 Shifts...');
 
   const teachersData = [
+    // CST
     {
       name: 'Engr. Mahmudul Hasan',
       email: 'teacher1@gmail.com',
       phone: '+8801711100001',
-      instituteId: kipi.id,
       deptCode: 'CST',
       shift: Shift.FIRST_SHIFT,
       designation: 'Chief Instructor & Head of Department',
@@ -272,49 +427,81 @@ async function main() {
       name: 'Engr. Sadia Afrin',
       email: 'teacher2@gmail.com',
       phone: '+8801711100002',
-      instituteId: kipi.id,
       deptCode: 'CST',
       shift: Shift.SECOND_SHIFT,
-      designation: 'Senior Instructor',
+      designation: 'Senior Instructor (Computer)',
       qualification: 'B.Sc in CSE, RUET',
       gender: Gender.FEMALE,
       bloodGroup: 'B+',
     },
+    // ENT
     {
       name: 'Engr. Rafiqul Islam',
       email: 'teacher3@gmail.com',
       phone: '+8801711100003',
-      instituteId: kipi.id,
-      deptCode: 'ET',
+      deptCode: 'ENT',
       shift: Shift.FIRST_SHIFT,
-      designation: 'Instructor (Electrical)',
+      designation: 'Chief Instructor (Electronics)',
       qualification: 'B.Sc in EEE, KUET',
       gender: Gender.MALE,
       bloodGroup: 'O+',
     },
     {
-      name: 'Engr. Kamrul Hasan',
+      name: 'Engr. Nasrin Sultana',
       email: 'teacher4@gmail.com',
       phone: '+8801711100004',
-      instituteId: dpi.id,
-      deptCode: 'CT',
-      shift: Shift.FIRST_SHIFT,
-      designation: 'Senior Instructor (Civil)',
-      qualification: 'B.Sc in Civil Engineering, CUET',
-      gender: Gender.MALE,
+      deptCode: 'ENT',
+      shift: Shift.SECOND_SHIFT,
+      designation: 'Senior Instructor (Electronics)',
+      qualification: 'B.Sc in EEE, IUT',
+      gender: Gender.FEMALE,
       bloodGroup: 'AB+',
     },
+    // FOOD
     {
-      name: 'Engr. Tanjina Akter',
+      name: 'Engr. Tariqul Anam',
       email: 'teacher5@gmail.com',
       phone: '+8801711100005',
-      instituteId: dpi.id,
-      deptCode: 'MT',
+      deptCode: 'FOOD',
+      shift: Shift.FIRST_SHIFT,
+      designation: 'Chief Instructor & Head of Food Technology',
+      qualification: 'M.Sc in Food Engineering, BAU',
+      gender: Gender.MALE,
+      bloodGroup: 'B+',
+    },
+    {
+      name: 'Engr. Farhana Yeasmin',
+      email: 'teacher6@gmail.com',
+      phone: '+8801711100006',
+      deptCode: 'FOOD',
       shift: Shift.SECOND_SHIFT,
-      designation: 'Instructor (Mechanical)',
-      qualification: 'B.Sc in Mechanical Engineering, DUET',
+      designation: 'Instructor (Food Technology)',
+      qualification: 'B.Sc in Food Technology, JUST',
       gender: Gender.FEMALE,
+      bloodGroup: 'A+',
+    },
+    // RAC
+    {
+      name: 'Engr. Jahangir Alam',
+      email: 'teacher7@gmail.com',
+      phone: '+8801711100007',
+      deptCode: 'RAC',
+      shift: Shift.FIRST_SHIFT,
+      designation: 'Chief Instructor (RAC Technology)',
+      qualification: 'B.Sc in Mechanical Engineering, DUET',
+      gender: Gender.MALE,
       bloodGroup: 'O+',
+    },
+    {
+      name: 'Engr. Shahadat Hossain',
+      email: 'teacher8@gmail.com',
+      phone: '+8801711100008',
+      deptCode: 'RAC',
+      shift: Shift.SECOND_SHIFT,
+      designation: 'Senior Instructor (Refrigeration & AC)',
+      qualification: 'B.Sc in Mechanical Engineering, CUET',
+      gender: Gender.MALE,
+      bloodGroup: 'B+',
     },
   ];
 
@@ -358,7 +545,7 @@ async function main() {
     await prisma.teacherProfile.upsert({
       where: { userId: user.id },
       update: {
-        instituteId: t.instituteId,
+        instituteId: kipi.id,
         departmentId: deptId,
         shift: t.shift,
         designation: t.designation,
@@ -370,7 +557,7 @@ async function main() {
       },
       create: {
         userId: user.id,
-        instituteId: t.instituteId,
+        instituteId: kipi.id,
         departmentId: deptId,
         shift: t.shift,
         designation: t.designation,
@@ -383,1127 +570,252 @@ async function main() {
     });
   }
 
-  console.log(`✅ Seeded ${teachersData.length} Teachers with full profile & active accounts`);
+  console.log(`✅ Seeded exactly 8 Teachers across 4 Departments and 2 Shifts (All at KIPI)`);
 
   // ==========================================
-  // 5. Seed 40 Students
+  // 6. Seed 50 Students per Department per Semester per Shift
+  // 4 Depts x 7 Semesters x 2 Shifts x 50 Students = 2,800 Students Total!
   // ==========================================
-  console.log('🎓 Seeding 40 Students...');
+  console.log('🎓 Seeding 2,800 Students (50 students per dept, semester 1-7, and shift)...');
 
-  const studentsData = [
-    // 20 Students in Kishoreganj Polytechnic Institute (KIPI)
-    {
-      name: 'Salman Hossain',
-      email: 'student1@gmail.com',
-      phone: '+8801811000001',
-      instituteId: kipi.id,
-      deptCode: 'CST',
-      rollNo: '610001',
-      regNo: '1502610001',
-      semester: 2,
-      shift: Shift.FIRST_SHIFT,
-      session: '2024-25',
-      gender: Gender.MALE,
-      bloodGroup: 'B+',
-      guardianName: 'Md. Hossain Ali',
-      guardianPhone: '+8801811900001',
-      address: 'Kishoreganj Sadar, Kishoreganj',
-    },
-    {
-      name: 'Ayesha Siddiqua',
-      email: 'student2@gmail.com',
-      phone: '+8801811000002',
-      instituteId: kipi.id,
-      deptCode: 'CST',
-      rollNo: '610002',
-      regNo: '1502610002',
-      semester: 4,
-      shift: Shift.FIRST_SHIFT,
-      session: '2023-24',
-      gender: Gender.FEMALE,
-      bloodGroup: 'A+',
-      guardianName: 'Md. Abdur Rahim',
-      guardianPhone: '+8801811900002',
-      address: 'Korimganj, Kishoreganj',
-    },
-    {
-      name: 'Tanvir Hasan Shuvo',
-      email: 'student3@gmail.com',
-      phone: '+8801811000003',
-      instituteId: kipi.id,
-      deptCode: 'CST',
-      rollNo: '610003',
-      regNo: '1502610003',
-      semester: 6,
-      shift: Shift.SECOND_SHIFT,
-      session: '2022-23',
-      gender: Gender.MALE,
-      bloodGroup: 'O+',
-      guardianName: 'Abdul Mannan',
-      guardianPhone: '+8801811900003',
-      address: 'Bajitpur, Kishoreganj',
-    },
-    {
-      name: 'Nusrat Jahan Mim',
-      email: 'student4@gmail.com',
-      phone: '+8801811000004',
-      instituteId: kipi.id,
-      deptCode: 'CST',
-      rollNo: '610004',
-      regNo: '1502610004',
-      semester: 2,
-      shift: Shift.SECOND_SHIFT,
-      session: '2024-25',
-      gender: Gender.FEMALE,
-      bloodGroup: 'AB+',
-      guardianName: 'Nurul Islam',
-      guardianPhone: '+8801811900004',
-      address: 'Katiadi, Kishoreganj',
-    },
-    {
-      name: 'Mehedi Hasan',
-      email: 'student5@gmail.com',
-      phone: '+8801811000005',
-      instituteId: kipi.id,
-      deptCode: 'ET',
-      rollNo: '610005',
-      regNo: '1502610005',
-      semester: 2,
-      shift: Shift.FIRST_SHIFT,
-      session: '2024-25',
-      gender: Gender.MALE,
-      bloodGroup: 'B+',
-      guardianName: 'Shahidul Islam',
-      guardianPhone: '+8801811900005',
-      address: 'Bhairab, Kishoreganj',
-    },
-    {
-      name: 'Rifat Ahmed',
-      email: 'student6@gmail.com',
-      phone: '+8801811000006',
-      instituteId: kipi.id,
-      deptCode: 'ET',
-      rollNo: '610006',
-      regNo: '1502610006',
-      semester: 6,
-      shift: Shift.SECOND_SHIFT,
-      session: '2022-23',
-      gender: Gender.MALE,
-      bloodGroup: 'O+',
-      guardianName: 'Mustafa Kamal',
-      guardianPhone: '+8801811900006',
-      address: 'Pakundia, Kishoreganj',
-    },
-    {
-      name: 'Taslima Akter',
-      email: 'student7@gmail.com',
-      phone: '+8801811000007',
-      instituteId: kipi.id,
-      deptCode: 'ET',
-      rollNo: '610007',
-      regNo: '1502610007',
-      semester: 2,
-      shift: Shift.FIRST_SHIFT,
-      session: '2024-25',
-      gender: Gender.FEMALE,
-      bloodGroup: 'A+',
-      guardianName: 'Abul Kashem',
-      guardianPhone: '+8801811900007',
-      address: 'Hossainpur, Kishoreganj',
-    },
-    {
-      name: 'Shafiqul Islam',
-      email: 'student8@gmail.com',
-      phone: '+8801811000008',
-      instituteId: kipi.id,
-      deptCode: 'CT',
-      rollNo: '610008',
-      regNo: '1502610008',
-      semester: 4,
-      shift: Shift.FIRST_SHIFT,
-      session: '2023-24',
-      gender: Gender.MALE,
-      bloodGroup: 'O+',
-      guardianName: 'Anwar Hossain',
-      guardianPhone: '+8801811900008',
-      address: 'Kishoreganj Sadar, Kishoreganj',
-    },
-    {
-      name: 'Farjana Yesmin',
-      email: 'student9@gmail.com',
-      phone: '+8801811000009',
-      instituteId: kipi.id,
-      deptCode: 'CT',
-      rollNo: '610009',
-      regNo: '1502610009',
-      semester: 6,
-      shift: Shift.SECOND_SHIFT,
-      session: '2022-23',
-      gender: Gender.FEMALE,
-      bloodGroup: 'B+',
-      guardianName: 'Mozammel Haque',
-      guardianPhone: '+8801811900009',
-      address: 'Tarail, Kishoreganj',
-    },
-    {
-      name: 'Al-Amin Mia',
-      email: 'student10@gmail.com',
-      phone: '+8801811000010',
-      instituteId: kipi.id,
-      deptCode: 'CT',
-      rollNo: '610010',
-      regNo: '1502610010',
-      semester: 2,
-      shift: Shift.FIRST_SHIFT,
-      session: '2024-25',
-      gender: Gender.MALE,
-      bloodGroup: 'A+',
-      guardianName: 'Md. Younus Mia',
-      guardianPhone: '+8801811900010',
-      address: 'Itna, Kishoreganj',
-    },
-    {
-      name: 'Rakibul Islam',
-      email: 'student11@gmail.com',
-      phone: '+8801811000011',
-      instituteId: kipi.id,
-      deptCode: 'MT',
-      rollNo: '610011',
-      regNo: '1502610011',
-      semester: 4,
-      shift: Shift.FIRST_SHIFT,
-      session: '2023-24',
-      gender: Gender.MALE,
-      bloodGroup: 'B+',
-      guardianName: 'Sirajul Islam',
-      guardianPhone: '+8801811900011',
-      address: 'Mithamoin, Kishoreganj',
-    },
-    {
-      name: 'Sabrina Sultana',
-      email: 'student12@gmail.com',
-      phone: '+8801811000012',
-      instituteId: kipi.id,
-      deptCode: 'MT',
-      rollNo: '610012',
-      regNo: '1502610012',
-      semester: 6,
-      shift: Shift.SECOND_SHIFT,
-      session: '2022-23',
-      gender: Gender.FEMALE,
-      bloodGroup: 'O+',
-      guardianName: 'Rafiqul Islam',
-      guardianPhone: '+8801811900012',
-      address: 'Austagram, Kishoreganj',
-    },
-    {
-      name: 'Fahim Faisal',
-      email: 'student13@gmail.com',
-      phone: '+8801811000013',
-      instituteId: kipi.id,
-      deptCode: 'CST',
-      rollNo: '610013',
-      regNo: '1502610013',
-      semester: 2,
-      shift: Shift.FIRST_SHIFT,
-      session: '2024-25',
-      gender: Gender.MALE,
-      bloodGroup: 'AB+',
-      guardianName: 'Faisal Ahmed',
-      guardianPhone: '+8801811900013',
-      address: 'Kishoreganj Sadar, Kishoreganj',
-    },
-    {
-      name: 'Sumaiya Akter',
-      email: 'student14@gmail.com',
-      phone: '+8801811000014',
-      instituteId: kipi.id,
-      deptCode: 'ET',
-      rollNo: '610014',
-      regNo: '1502610014',
-      semester: 2,
-      shift: Shift.FIRST_SHIFT,
-      session: '2024-25',
-      gender: Gender.FEMALE,
-      bloodGroup: 'A+',
-      guardianName: 'Kamal Uddin',
-      guardianPhone: '+8801811900014',
-      address: 'Katiadi, Kishoreganj',
-    },
-    {
-      name: 'Nahid Hasan',
-      email: 'student15@gmail.com',
-      phone: '+8801811000015',
-      instituteId: kipi.id,
-      deptCode: 'MT',
-      rollNo: '610015',
-      regNo: '1502610015',
-      semester: 6,
-      shift: Shift.SECOND_SHIFT,
-      session: '2022-23',
-      gender: Gender.MALE,
-      bloodGroup: 'O+',
-      guardianName: 'Jashim Uddin',
-      guardianPhone: '+8801811900015',
-      address: 'Bhairab, Kishoreganj',
-    },
-    {
-      name: 'Jannatul Ferdous',
-      email: 'student16@gmail.com',
-      phone: '+8801811000016',
-      instituteId: kipi.id,
-      deptCode: 'CST',
-      rollNo: '610016',
-      regNo: '1502610016',
-      semester: 2,
-      shift: Shift.FIRST_SHIFT,
-      session: '2024-25',
-      gender: Gender.FEMALE,
-      bloodGroup: 'B+',
-      guardianName: 'Abdul Jalil',
-      guardianPhone: '+8801811900016',
-      address: 'Kaptail, Kishoreganj',
-    },
-    {
-      name: 'Mahmudul Karim',
-      email: 'student17@gmail.com',
-      phone: '+8801811000017',
-      instituteId: kipi.id,
-      deptCode: 'ET',
-      rollNo: '610017',
-      regNo: '1502610017',
-      semester: 4,
-      shift: Shift.SECOND_SHIFT,
-      session: '2023-24',
-      gender: Gender.MALE,
-      bloodGroup: 'A+',
-      guardianName: 'Karim Ullah',
-      guardianPhone: '+8801811900017',
-      address: 'Pakundia, Kishoreganj',
-    },
-    {
-      name: 'Sharmin Akter',
-      email: 'student18@gmail.com',
-      phone: '+8801811000018',
-      instituteId: kipi.id,
-      deptCode: 'CT',
-      rollNo: '610018',
-      regNo: '1502610018',
-      semester: 6,
-      shift: Shift.FIRST_SHIFT,
-      session: '2022-23',
-      gender: Gender.FEMALE,
-      bloodGroup: 'O+',
-      guardianName: 'Mokbul Hossain',
-      guardianPhone: '+8801811900018',
-      address: 'Nikli, Kishoreganj',
-    },
-    {
-      name: 'Tariqul Islam',
-      email: 'student19@gmail.com',
-      phone: '+8801811000019',
-      instituteId: kipi.id,
-      deptCode: 'MT',
-      rollNo: '610019',
-      regNo: '1502610019',
-      semester: 2,
-      shift: Shift.SECOND_SHIFT,
-      session: '2024-25',
-      gender: Gender.MALE,
-      bloodGroup: 'AB+',
-      guardianName: 'Shamsul Alam',
-      guardianPhone: '+8801811900019',
-      address: 'Korimganj, Kishoreganj',
-    },
-    {
-      name: 'Bilkis Begum',
-      email: 'student20@gmail.com',
-      phone: '+8801811000020',
-      instituteId: kipi.id,
-      deptCode: 'CST',
-      rollNo: '610020',
-      regNo: '1502610020',
-      semester: 4,
-      shift: Shift.FIRST_SHIFT,
-      session: '2023-24',
-      gender: Gender.FEMALE,
-      bloodGroup: 'A+',
-      guardianName: 'Habibur Rahman',
-      guardianPhone: '+8801811900020',
-      address: 'Kishoreganj Sadar, Kishoreganj',
-    },
+  const DEPT_CODES = ['CST', 'ENT', 'FOOD', 'RAC'];
+  const SHIFTS = [Shift.FIRST_SHIFT, Shift.SECOND_SHIFT];
+  const SEMESTERS = [1, 2, 3, 4, 5, 6, 7]; // Strictly 1 to 7
 
-    // 20 Students in Dhaka Polytechnic Institute (DPI)
-    {
-      name: 'Shakil Mahmud',
-      email: 'student21@gmail.com',
-      phone: '+8801811000021',
-      instituteId: dpi.id,
-      deptCode: 'CST',
-      rollNo: '610021',
-      regNo: '1502610021',
-      semester: 6,
-      shift: Shift.FIRST_SHIFT,
-      session: '2022-23',
-      gender: Gender.MALE,
-      bloodGroup: 'B+',
-      guardianName: 'Mahmudur Rahman',
-      guardianPhone: '+8801811900021',
-      address: 'Mirpur-10, Dhaka',
-    },
-    {
-      name: 'Nazmul Huda',
-      email: 'student22@gmail.com',
-      phone: '+8801811000022',
-      instituteId: dpi.id,
-      deptCode: 'ET',
-      rollNo: '610022',
-      regNo: '1502610022',
-      semester: 2,
-      shift: Shift.SECOND_SHIFT,
-      session: '2024-25',
-      gender: Gender.MALE,
-      bloodGroup: 'A+',
-      guardianName: 'Shamsul Huda',
-      guardianPhone: '+8801811900022',
-      address: 'Mohammadpur, Dhaka',
-    },
-    {
-      name: 'Sadia Sultana',
-      email: 'student23@gmail.com',
-      phone: '+8801811000023',
-      instituteId: dpi.id,
-      deptCode: 'CT',
-      rollNo: '610023',
-      regNo: '1502610023',
-      semester: 4,
-      shift: Shift.FIRST_SHIFT,
-      session: '2023-24',
-      gender: Gender.FEMALE,
-      bloodGroup: 'O+',
-      guardianName: 'Moniruzzaman',
-      guardianPhone: '+8801811900023',
-      address: 'Dhanmondi, Dhaka',
-    },
-    {
-      name: 'Ariful Islam',
-      email: 'student24@gmail.com',
-      phone: '+8801811000024',
-      instituteId: dpi.id,
-      deptCode: 'MT',
-      rollNo: '610024',
-      regNo: '1502610024',
-      semester: 6,
-      shift: Shift.SECOND_SHIFT,
-      session: '2022-23',
-      gender: Gender.MALE,
-      bloodGroup: 'AB+',
-      guardianName: 'Golam Mostafa',
-      guardianPhone: '+8801811900024',
-      address: 'Uttara, Dhaka',
-    },
-    {
-      name: 'Marufa Akter',
-      email: 'student25@gmail.com',
-      phone: '+8801811000025',
-      instituteId: dpi.id,
-      deptCode: 'CST',
-      rollNo: '610025',
-      regNo: '1502610025',
-      semester: 2,
-      shift: Shift.FIRST_SHIFT,
-      session: '2024-25',
-      gender: Gender.FEMALE,
-      bloodGroup: 'A+',
-      guardianName: 'Azizul Haque',
-      guardianPhone: '+8801811900025',
-      address: 'Tejgaon, Dhaka',
-    },
-    {
-      name: 'Ashraful Alam',
-      email: 'student26@gmail.com',
-      phone: '+8801811000026',
-      instituteId: dpi.id,
-      deptCode: 'CST',
-      rollNo: '610026',
-      regNo: '1502610026',
-      semester: 4,
-      shift: Shift.SECOND_SHIFT,
-      session: '2023-24',
-      gender: Gender.MALE,
-      bloodGroup: 'O+',
-      guardianName: 'Alimuddin Sheikh',
-      guardianPhone: '+8801811900026',
-      address: 'Farmgate, Dhaka',
-    },
-    {
-      name: 'Tania Sultana',
-      email: 'student27@gmail.com',
-      phone: '+8801811000027',
-      instituteId: dpi.id,
-      deptCode: 'ET',
-      rollNo: '610027',
-      regNo: '1502610027',
-      semester: 6,
-      shift: Shift.FIRST_SHIFT,
-      session: '2022-23',
-      gender: Gender.FEMALE,
-      bloodGroup: 'B+',
-      guardianName: 'Sultan Mahmud',
-      guardianPhone: '+8801811900027',
-      address: 'Gulshan-1, Dhaka',
-    },
-    {
-      name: 'Habibur Rahman',
-      email: 'student28@gmail.com',
-      phone: '+8801811000028',
-      instituteId: dpi.id,
-      deptCode: 'CT',
-      rollNo: '610028',
-      regNo: '1502610028',
-      semester: 2,
-      shift: Shift.SECOND_SHIFT,
-      session: '2024-25',
-      gender: Gender.MALE,
-      bloodGroup: 'A+',
-      guardianName: 'Lutfar Rahman',
-      guardianPhone: '+8801811900028',
-      address: 'Badda, Dhaka',
-    },
-    {
-      name: 'Shamima Nasrin',
-      email: 'student29@gmail.com',
-      phone: '+8801811000029',
-      instituteId: dpi.id,
-      deptCode: 'MT',
-      rollNo: '610029',
-      regNo: '1502610029',
-      semester: 4,
-      shift: Shift.FIRST_SHIFT,
-      session: '2023-24',
-      gender: Gender.FEMALE,
-      bloodGroup: 'AB+',
-      guardianName: 'Nasir Uddin',
-      guardianPhone: '+8801811900029',
-      address: 'Khilgaon, Dhaka',
-    },
-    {
-      name: 'Imran Hossain',
-      email: 'student30@gmail.com',
-      phone: '+8801811000030',
-      instituteId: dpi.id,
-      deptCode: 'CST',
-      rollNo: '610030',
-      regNo: '1502610030',
-      semester: 6,
-      shift: Shift.FIRST_SHIFT,
-      session: '2022-23',
-      gender: Gender.MALE,
-      bloodGroup: 'O+',
-      guardianName: 'Anwar Hossain',
-      guardianPhone: '+8801811900030',
-      address: 'Malibagh, Dhaka',
-    },
-    {
-      name: 'Rumana Yasmin',
-      email: 'student31@gmail.com',
-      phone: '+8801811000031',
-      instituteId: dpi.id,
-      deptCode: 'ET',
-      rollNo: '610031',
-      regNo: '1502610031',
-      semester: 2,
-      shift: Shift.SECOND_SHIFT,
-      session: '2024-25',
-      gender: Gender.FEMALE,
-      bloodGroup: 'A+',
-      guardianName: 'Abdul Jalil',
-      guardianPhone: '+8801811900031',
-      address: 'Rampura, Dhaka',
-    },
-    {
-      name: 'Zahid Hasan',
-      email: 'student32@gmail.com',
-      phone: '+8801811000032',
-      instituteId: dpi.id,
-      deptCode: 'CT',
-      rollNo: '610032',
-      regNo: '1502610032',
-      semester: 4,
-      shift: Shift.FIRST_SHIFT,
-      session: '2023-24',
-      gender: Gender.MALE,
-      bloodGroup: 'B+',
-      guardianName: 'Kamal Hasan',
-      guardianPhone: '+8801811900032',
-      address: 'Shahbagh, Dhaka',
-    },
-    {
-      name: 'Fatema Tuj Zohra',
-      email: 'student33@gmail.com',
-      phone: '+8801811000033',
-      instituteId: dpi.id,
-      deptCode: 'MT',
-      rollNo: '610033',
-      regNo: '1502610033',
-      semester: 6,
-      shift: Shift.SECOND_SHIFT,
-      session: '2022-23',
-      gender: Gender.FEMALE,
-      bloodGroup: 'O+',
-      guardianName: 'Golam Rabbani',
-      guardianPhone: '+8801811900033',
-      address: 'Azimpur, Dhaka',
-    },
-    {
-      name: 'Sohel Rana',
-      email: 'student34@gmail.com',
-      phone: '+8801811000034',
-      instituteId: dpi.id,
-      deptCode: 'CST',
-      rollNo: '610034',
-      regNo: '1502610034',
-      semester: 2,
-      shift: Shift.FIRST_SHIFT,
-      session: '2024-25',
-      gender: Gender.MALE,
-      bloodGroup: 'AB+',
-      guardianName: 'Mojibur Rahman',
-      guardianPhone: '+8801811900034',
-      address: 'Mirpur-2, Dhaka',
-    },
-    {
-      name: 'Mst. Rina Khatun',
-      email: 'student35@gmail.com',
-      phone: '+8801811000035',
-      instituteId: dpi.id,
-      deptCode: 'ET',
-      rollNo: '610035',
-      regNo: '1502610035',
-      semester: 4,
-      shift: Shift.SECOND_SHIFT,
-      session: '2023-24',
-      gender: Gender.FEMALE,
-      bloodGroup: 'A+',
-      guardianName: 'Amjad Ali',
-      guardianPhone: '+8801811900035',
-      address: 'Jatrabari, Dhaka',
-    },
-    {
-      name: 'Kamrul Islam',
-      email: 'student36@gmail.com',
-      phone: '+8801811000036',
-      instituteId: dpi.id,
-      deptCode: 'CT',
-      rollNo: '610036',
-      regNo: '1502610036',
-      semester: 6,
-      shift: Shift.FIRST_SHIFT,
-      session: '2022-23',
-      gender: Gender.MALE,
-      bloodGroup: 'B+',
-      guardianName: 'Nazrul Islam',
-      guardianPhone: '+8801811900036',
-      address: 'Motijheel, Dhaka',
-    },
-    {
-      name: 'Asif Mahmud',
-      email: 'student37@gmail.com',
-      phone: '+8801811000037',
-      instituteId: dpi.id,
-      deptCode: 'MT',
-      rollNo: '610037',
-      regNo: '1502610037',
-      semester: 2,
-      shift: Shift.SECOND_SHIFT,
-      session: '2024-25',
-      gender: Gender.MALE,
-      bloodGroup: 'O+',
-      guardianName: 'Mahmud Ali',
-      guardianPhone: '+8801811900037',
-      address: 'Lalbagh, Dhaka',
-    },
-    {
-      name: 'Munira Khanam',
-      email: 'student38@gmail.com',
-      phone: '+8801811000038',
-      instituteId: dpi.id,
-      deptCode: 'CST',
-      rollNo: '610038',
-      regNo: '1502610038',
-      semester: 4,
-      shift: Shift.FIRST_SHIFT,
-      session: '2023-24',
-      gender: Gender.FEMALE,
-      bloodGroup: 'AB+',
-      guardianName: 'Monir Khan',
-      guardianPhone: '+8801811900038',
-      address: 'Mohakhali, Dhaka',
-    },
-    {
-      name: 'Shihab Uddin',
-      email: 'student39@gmail.com',
-      phone: '+8801811000039',
-      instituteId: dpi.id,
-      deptCode: 'ET',
-      rollNo: '610039',
-      regNo: '1502610039',
-      semester: 6,
-      shift: Shift.SECOND_SHIFT,
-      session: '2022-23',
-      gender: Gender.MALE,
-      bloodGroup: 'A+',
-      guardianName: 'Borhan Uddin',
-      guardianPhone: '+8801811900039',
-      address: 'Banani, Dhaka',
-    },
-    {
-      name: 'Naila Parveen',
-      email: 'student40@gmail.com',
-      phone: '+8801811000040',
-      instituteId: dpi.id,
-      deptCode: 'CT',
-      rollNo: '610040',
-      regNo: '1502610040',
-      semester: 2,
-      shift: Shift.FIRST_SHIFT,
-      session: '2024-25',
-      gender: Gender.FEMALE,
-      bloodGroup: 'B+',
-      guardianName: 'Parvez Ahmed',
-      guardianPhone: '+8801811900040',
-      address: 'Bashundhara R/A, Dhaka',
-    },
-  ];
+  let totalStudentCount = 0;
+  const BATCH_SIZE = 400; // Efficient batch chunk
 
-  for (const s of studentsData) {
-    const existingUser = await prisma.user.findFirst({
-      where: {
-        OR: [{ email: s.email }, { phone: s.phone }],
-      },
-    });
+  let userBatch: any[] = [];
+  let profileBatch: any[] = [];
 
-    let user;
-    if (existingUser) {
-      user = await prisma.user.update({
-        where: { id: existingUser.id },
-        data: {
-          name: s.name,
-          email: s.email,
-          phone: s.phone,
-          password: passwordHash,
-          role: UserRole.STUDENT,
-          status: AccountStatus.ACTIVE,
-          emailVerifiedAt: new Date(),
-        },
-      });
-    } else {
-      user = await prisma.user.create({
-        data: {
-          name: s.name,
-          email: s.email,
-          phone: s.phone,
-          password: passwordHash,
-          role: UserRole.STUDENT,
-          status: AccountStatus.ACTIVE,
-          emailVerifiedAt: new Date(),
-        },
-      });
-    }
-
-    const deptId = departments[s.deptCode].id;
-
-    await prisma.studentProfile.upsert({
-      where: { userId: user.id },
-      update: {
-        instituteId: s.instituteId,
-        departmentId: deptId,
-        rollNo: s.rollNo,
-        registrationNo: s.regNo,
-        semester: s.semester,
-        shift: s.shift,
-        session: s.session,
-        gender: s.gender,
-        bloodGroup: s.bloodGroup,
-        guardianName: s.guardianName,
-        guardianPhone: s.guardianPhone,
-        address: s.address,
-      },
-      create: {
-        userId: user.id,
-        instituteId: s.instituteId,
-        departmentId: deptId,
-        rollNo: s.rollNo,
-        registrationNo: s.regNo,
-        semester: s.semester,
-        shift: s.shift,
-        session: s.session,
-        gender: s.gender,
-        bloodGroup: s.bloodGroup,
-        guardianName: s.guardianName,
-        guardianPhone: s.guardianPhone,
-        address: s.address,
-      },
-    });
-  }
-
-  console.log(`✅ Seeded ${studentsData.length} Students with full profile & active accounts`);
-
-  // ==========================================
-  // 6 & 7. Seed Attendance, Exams & Marks for Teachers
-  // ==========================================
-  console.log('📋 Seeding Attendance, Exams & Marks for Teachers (teacher1@gmail.com and teacher3@gmail.com)...');
-
-  const teacherTargets = [
-    {
-      email: 'teacher1@gmail.com',
-      deptCode: 'CST',
-      mainSubjectCode: '66621',
-      mainSubjectName: 'Electrical Engineering Fundamental',
-      subjects: [
-        { code: '66621', name: 'Electrical Engineering Fundamental' },
-        { code: '65921', name: 'Mathematics II' },
-        { code: '65922', name: 'Physics II' },
-        { code: '65712', name: 'English II' },
-      ],
-    },
-    {
-      email: 'teacher3@gmail.com',
-      deptCode: 'ET',
-      mainSubjectCode: '66721',
-      mainSubjectName: 'Electrical Circuits I',
-      subjects: [
-        { code: '66721', name: 'Electrical Circuits I' },
-        { code: '65921', name: 'Mathematics II' },
-        { code: '65922', name: 'Physics II' },
-        { code: '65712', name: 'English II' },
-      ],
-    },
-  ];
-
-  // Grade calculation helper
-  const calcGrade = (obtained: number) => {
-    if (obtained >= 80) return { grade: 'A+', gp: 4.0 };
-    if (obtained >= 75) return { grade: 'A', gp: 3.75 };
-    if (obtained >= 70) return { grade: 'A-', gp: 3.5 };
-    if (obtained >= 65) return { grade: 'B+', gp: 3.25 };
-    if (obtained >= 60) return { grade: 'B', gp: 3.0 };
-    if (obtained >= 55) return { grade: 'B-', gp: 2.75 };
-    if (obtained >= 50) return { grade: 'C+', gp: 2.5 };
-    if (obtained >= 45) return { grade: 'C', gp: 2.25 };
-    if (obtained >= 40) return { grade: 'D', gp: 2.0 };
-    return { grade: 'F', gp: 0.0 };
+  // Department code prefixes for realistic 6-digit roll numbers
+  const DEPT_ROLL_PREFIX: Record<string, string> = {
+    CST: '61',
+    ENT: '62',
+    FOOD: '63',
+    RAC: '64',
   };
 
-  const attendanceDates = [
-    '2024-10-06', '2024-10-07', '2024-10-08', '2024-10-09',
-    '2024-10-10', '2024-10-13', '2024-10-14', '2024-10-15',
-    '2024-10-16', '2024-10-20', '2024-10-21', '2024-10-22',
-  ];
-  const labDates = ['2024-10-09', '2024-10-16', '2024-10-22'];
+  for (const deptCode of DEPT_CODES) {
+    const deptRecord = departments[deptCode];
+    const rollPrefix = DEPT_ROLL_PREFIX[deptCode];
 
-  const subjectMarksConfig = [
-    { examName: 'Mid Term Examination 2024', baseMarks: [88, 76, 71, 64] },
-    { examName: 'Mid Term Examination 2024', baseMarks: [92, 81, 75, 68] },
-    { examName: 'Mid Term Examination 2024', baseMarks: [78, 85, 72, 65] },
-    { examName: 'Mid Term Examination 2024', baseMarks: [74, 79, 68, 62] },
-  ];
+    for (const sem of SEMESTERS) {
+      // Academic session mapping based on semester
+      const session =
+        sem <= 2 ? '2024-25' : sem <= 4 ? '2023-24' : sem <= 6 ? '2022-23' : '2021-22';
 
-  for (const target of teacherTargets) {
-    const teacherUser = await prisma.user.findFirst({
-      where: { email: target.email },
-      include: { teacherProfile: true },
-    });
-    if (!teacherUser?.teacherProfile) continue;
+      for (const shift of SHIFTS) {
+        const shiftCode = shift === Shift.FIRST_SHIFT ? '1' : '2';
 
-    const dept = departments[target.deptCode];
-    if (!dept) continue;
+        for (let i = 1; i <= 50; i++) {
+          totalStudentCount++;
 
-    const sem2Students = await prisma.studentProfile.findMany({
-      where: {
-        instituteId: kipi.id,
-        departmentId: dept.id,
-        semester: 2,
-        shift: Shift.FIRST_SHIFT,
-        deletedAt: null,
-      },
-    });
+          const userId = randomUUID();
+          const profileId = randomUUID();
 
-    const mainSubject = await prisma.subject.findFirst({
-      where: { departmentId: dept.id, code: target.mainSubjectCode },
-    });
+          // Padded numbers for unique rolls & registrations
+          const rollIndex = String(i).padStart(3, '0');
+          const rollNo = `${rollPrefix}${sem}${shiftCode}${rollIndex}`; // e.g. 6121001
+          const regNo = `1502${String(totalStudentCount).padStart(6, '0')}`;
 
-    if (mainSubject && sem2Students.length > 0) {
-      // 1. Attendance: 12 Theory Sessions
-      for (let dayIndex = 0; dayIndex < attendanceDates.length; dayIndex++) {
-        const dateObj = new Date(attendanceDates[dayIndex]);
-        const theorySession = await prisma.attendanceSession.upsert({
-          where: {
-            departmentId_subjectId_semester_shift_date_type: {
-              departmentId: dept.id,
-              subjectId: mainSubject.id,
-              semester: 2,
-              shift: Shift.FIRST_SHIFT,
-              date: dateObj,
-              type: AttendanceType.THEORY,
-            },
-          },
-          update: {
-            status: AttendanceSessionStatus.FINALIZED,
-            remarks: `Theory Lecture #${dayIndex + 1} - ${target.mainSubjectName}`,
-          },
-          create: {
-            instituteId: kipi.id,
-            departmentId: dept.id,
-            teacherId: teacherUser.teacherProfile.id,
-            subjectId: mainSubject.id,
-            semester: 2,
-            shift: Shift.FIRST_SHIFT,
-            type: AttendanceType.THEORY,
-            date: dateObj,
-            status: AttendanceSessionStatus.FINALIZED,
-            remarks: `Theory Lecture #${dayIndex + 1} - ${target.mainSubjectName}`,
-          },
-        });
+          const isMale = i % 3 !== 0;
+          const firstName = isMale
+            ? getRandomElement(FIRST_NAMES_MALE)
+            : getRandomElement(FIRST_NAMES_FEMALE);
+          const lastName = getRandomElement(LAST_NAMES);
 
-        for (let sIdx = 0; sIdx < sem2Students.length; sIdx++) {
-          const isAbsent = (dayIndex === 3 || dayIndex === 8) && (sIdx % 2 === 0);
-          const status = isAbsent ? AttendanceStatus.ABSENT : AttendanceStatus.PRESENT;
+          // Give first student of CST Sem 2 Shift 1 the name "Salman Hossain" & email "student1@gmail.com"
+          let studentName = `${firstName} ${lastName}`;
+          let email: string;
+          if (deptCode === 'CST' && sem === 2 && shift === Shift.FIRST_SHIFT && i === 1) {
+            studentName = 'Salman Hossain';
+            email = 'student1@gmail.com';
+          } else {
+            email = `student.${deptCode.toLowerCase()}.s${sem}.${shift === Shift.FIRST_SHIFT ? 'm' : 'd'}.${i}@edunova.com`;
+          }
 
-          await prisma.attendanceRecord.upsert({
-            where: {
-              sessionId_studentId: {
-                sessionId: theorySession.id,
-                studentId: sem2Students[sIdx].id,
-              },
-            },
-            update: { status, remarks: isAbsent ? 'Medical Leave / Unwell' : null },
-            create: {
-              sessionId: theorySession.id,
-              studentId: sem2Students[sIdx].id,
-              status,
-              remarks: isAbsent ? 'Medical Leave / Unwell' : null,
-            },
+          const phone = `+88018${String(10000000 + totalStudentCount)}`;
+
+          userBatch.push({
+            id: userId,
+            name: studentName,
+            email,
+            phone,
+            password: passwordHash,
+            role: UserRole.STUDENT,
+            status: AccountStatus.ACTIVE,
+            emailVerifiedAt: new Date(),
           });
+
+          profileBatch.push({
+            id: profileId,
+            userId,
+            instituteId: kipi.id,
+            departmentId: deptRecord.id,
+            rollNo,
+            registrationNo: regNo,
+            semester: sem,
+            shift,
+            session,
+            gender: isMale ? Gender.MALE : Gender.FEMALE,
+            bloodGroup: getRandomElement(BLOOD_GROUPS),
+            guardianName: `Md. ${lastName} Guardian`,
+            guardianPhone: `+88017${String(10000000 + totalStudentCount)}`,
+            address: 'Karimganj, Kishoreganj, Bangladesh',
+            isClaimed: true,
+          });
+
+          // Insert batch when chunk size reached
+          if (userBatch.length >= BATCH_SIZE) {
+            await prisma.user.createMany({
+              data: userBatch,
+              skipDuplicates: true,
+            });
+            await prisma.studentProfile.createMany({
+              data: profileBatch,
+              skipDuplicates: true,
+            });
+            console.log(`   ...seeded ${totalStudentCount} / 2800 students`);
+            userBatch = [];
+            profileBatch = [];
+          }
         }
       }
-
-      // 2. Attendance: 3 Lab Sessions
-      for (let labIdx = 0; labIdx < labDates.length; labIdx++) {
-        const labDateObj = new Date(labDates[labIdx]);
-        const labSession = await prisma.attendanceSession.upsert({
-          where: {
-            departmentId_subjectId_semester_shift_date_type: {
-              departmentId: dept.id,
-              subjectId: mainSubject.id,
-              semester: 2,
-              shift: Shift.FIRST_SHIFT,
-              date: labDateObj,
-              type: AttendanceType.PRACTICAL,
-            },
-          },
-          update: {
-            status: AttendanceSessionStatus.FINALIZED,
-            remarks: `Lab Experiment #${labIdx + 1} - Practical Assessment`,
-          },
-          create: {
-            instituteId: kipi.id,
-            departmentId: dept.id,
-            teacherId: teacherUser.teacherProfile.id,
-            subjectId: mainSubject.id,
-            semester: 2,
-            shift: Shift.FIRST_SHIFT,
-            type: AttendanceType.PRACTICAL,
-            date: labDateObj,
-            status: AttendanceSessionStatus.FINALIZED,
-            remarks: `Lab Experiment #${labIdx + 1} - Practical Assessment`,
-          },
-        });
-
-        for (let sIdx = 0; sIdx < sem2Students.length; sIdx++) {
-          await prisma.attendanceRecord.upsert({
-            where: {
-              sessionId_studentId: {
-                sessionId: labSession.id,
-                studentId: sem2Students[sIdx].id,
-              },
-            },
-            update: { status: AttendanceStatus.PRESENT },
-            create: {
-              sessionId: labSession.id,
-              studentId: sem2Students[sIdx].id,
-              status: AttendanceStatus.PRESENT,
-            },
-          });
-        }
-      }
-    }
-
-    // 3. Exams & Marks for 4 Subjects
-    const foundSubjects = [];
-    for (const subItem of target.subjects) {
-      const subject = await prisma.subject.findFirst({
-        where: { departmentId: dept.id, code: subItem.code },
-      });
-      if (subject) {
-        foundSubjects.push({ subject, name: subItem.name, code: subItem.code });
-      }
-    }
-
-    if (sem2Students.length > 0 && foundSubjects.length > 0) {
-      for (let sIdx = 0; sIdx < foundSubjects.length; sIdx++) {
-        const item = foundSubjects[sIdx];
-        const config = subjectMarksConfig[sIdx % subjectMarksConfig.length];
-
-        const exam = await prisma.exam.upsert({
-          where: {
-            departmentId_subjectId_semester_shift_session_name: {
-              departmentId: dept.id,
-              subjectId: item.subject.id,
-              semester: 2,
-              shift: Shift.FIRST_SHIFT,
-              session: '2024-25',
-              name: config.examName,
-            },
-          },
-          update: {
-            status: ResultPublicationStatus.PUBLISHED,
-            publishedAt: new Date('2024-10-25'),
-            totalMarks: 100,
-            passMarks: 40,
-          },
-          create: {
-            instituteId: kipi.id,
-            departmentId: dept.id,
-            teacherId: teacherUser.teacherProfile.id,
-            subjectId: item.subject.id,
-            semester: 2,
-            shift: Shift.FIRST_SHIFT,
-            session: '2024-25',
-            name: config.examName,
-            examType: ExamType.MID_TERM,
-            totalMarks: 100,
-            passMarks: 40,
-            examDate: new Date('2024-10-15'),
-            status: ResultPublicationStatus.PUBLISHED,
-            publishedAt: new Date('2024-10-25'),
-            remarks: `${item.name} Official Mid Term Published Results`,
-          },
-        });
-
-        for (let stIdx = 0; stIdx < sem2Students.length; stIdx++) {
-          const obtained = config.baseMarks[stIdx % config.baseMarks.length];
-          const { grade, gp } = calcGrade(obtained);
-
-          await prisma.studentMark.upsert({
-            where: {
-              examId_studentId: {
-                examId: exam.id,
-                studentId: sem2Students[stIdx].id,
-              },
-            },
-            update: {
-              obtainedMarks: obtained,
-              totalMarks: 100,
-              percentage: obtained,
-              grade,
-              gradePoint: gp,
-              status: ResultPublicationStatus.PUBLISHED,
-              remarks: grade === 'A+' ? 'Excellent score' : 'Good progress',
-            },
-            create: {
-              examId: exam.id,
-              studentId: sem2Students[stIdx].id,
-              obtainedMarks: obtained,
-              totalMarks: 100,
-              percentage: obtained,
-              grade,
-              gradePoint: gp,
-              status: ResultPublicationStatus.PUBLISHED,
-              remarks: grade === 'A+' ? 'Excellent score' : 'Good progress',
-            },
-          });
-        }
-      }
-
-      // 4. Draft Class Test
-      if (mainSubject) {
-        const draftExam = await prisma.exam.upsert({
-          where: {
-            departmentId_subjectId_semester_shift_session_name: {
-              departmentId: dept.id,
-              subjectId: mainSubject.id,
-              semester: 2,
-              shift: Shift.FIRST_SHIFT,
-              session: '2024-25',
-              name: 'Class Test 1',
-            },
-          },
-          update: {
-            status: ResultPublicationStatus.DRAFT,
-            publishedAt: null,
-            totalMarks: 20,
-            passMarks: 8,
-          },
-          create: {
-            instituteId: kipi.id,
-            departmentId: dept.id,
-            teacherId: teacherUser.teacherProfile.id,
-            subjectId: mainSubject.id,
-            semester: 2,
-            shift: Shift.FIRST_SHIFT,
-            session: '2024-25',
-            name: 'Class Test 1',
-            examType: ExamType.CLASS_TEST,
-            totalMarks: 20,
-            passMarks: 8,
-            examDate: new Date('2024-10-22'),
-            status: ResultPublicationStatus.DRAFT,
-            remarks: 'Class Test 1 - Ongoing draft evaluation',
-          },
-        });
-
-        for (let stIdx = 0; stIdx < sem2Students.length; stIdx++) {
-          const obtained = 16 + (stIdx % 4);
-          await prisma.studentMark.upsert({
-            where: {
-              examId_studentId: {
-                examId: draftExam.id,
-                studentId: sem2Students[stIdx].id,
-              },
-            },
-            update: {
-              obtainedMarks: obtained,
-              totalMarks: 20,
-              percentage: Math.round((obtained / 20) * 100),
-              grade: 'A',
-              gradePoint: 3.75,
-              status: ResultPublicationStatus.DRAFT,
-              remarks: 'Draft mark entry',
-            },
-            create: {
-              examId: draftExam.id,
-              studentId: sem2Students[stIdx].id,
-              obtainedMarks: obtained,
-              totalMarks: 20,
-              percentage: Math.round((obtained / 20) * 100),
-              grade: 'A',
-              gradePoint: 3.75,
-              status: ResultPublicationStatus.DRAFT,
-              remarks: 'Draft mark entry',
-            },
-          });
-        }
-      }
-
-      console.log(`✅ Seeded 15 attendance sessions and 5 exams with student marks for ${target.email} (${target.deptCode})`);
     }
   }
 
-  console.log('\n🎉 Seeding completed successfully!');
-  console.log(`🔑 All seeded users have the password: ${defaultPassword}`);
-  console.log('👨‍🏫 Teachers: teacher1@gmail.com to teacher5@gmail.com');
-  console.log('🎓 Students: student1@gmail.com to student40@gmail.com (Semesters: 2, 4, 6)');
+  // Insert remaining
+  if (userBatch.length > 0) {
+    await prisma.user.createMany({
+      data: userBatch,
+      skipDuplicates: true,
+    });
+    await prisma.studentProfile.createMany({
+      data: profileBatch,
+      skipDuplicates: true,
+    });
+  }
+
+  console.log(`✅ Finished seeding all ${totalStudentCount} students across 4 departments (Semesters 1-7, 2 shifts, 50 students per group)`);
+
+  // ==========================================
+  // 7. Seed Sample Live Attendance Sessions & Published Exam Marks
+  // (Provides realistic data for Teacher & Student Dashboards)
+  // ==========================================
+  console.log('📊 Seeding sample attendance sessions & exam marks for CST...');
+
+  const teacher1User = await prisma.user.findFirst({
+    where: { email: 'teacher1@gmail.com' },
+    include: { teacherProfile: true },
+  });
+
+  const cstDept = departments['CST'];
+
+  if (teacher1User?.teacherProfile) {
+    const cstSem2Subject = await prisma.subject.findFirst({
+      where: {
+        departmentId: cstDept.id,
+        semester: 2,
+        code: '66621',
+      },
+    });
+
+    // Fetch the 50 students of CST Semester 2, Shift 1
+    const sem2Students = await prisma.studentProfile.findMany({
+      where: {
+        departmentId: cstDept.id,
+        semester: 2,
+        shift: Shift.FIRST_SHIFT,
+      },
+      take: 50,
+    });
+
+    if (cstSem2Subject && sem2Students.length > 0) {
+      // 1. Create a finalized attendance session
+      const attSession = await prisma.attendanceSession.create({
+        data: {
+          instituteId: kipi.id,
+          departmentId: cstDept.id,
+          teacherId: teacher1User.teacherProfile.id,
+          subjectId: cstSem2Subject.id,
+          semester: 2,
+          shift: Shift.FIRST_SHIFT,
+          date: new Date('2024-10-20'),
+          type: AttendanceType.THEORY,
+          status: AttendanceSessionStatus.FINALIZED,
+          remarks: 'Electrical Circuit Fundamentals & Kirchhoff Laws',
+        },
+      });
+
+      const attRecords = sem2Students.map((st, idx) => ({
+        sessionId: attSession.id,
+        studentId: st.id,
+        status: idx % 12 === 0 ? AttendanceStatus.ABSENT : AttendanceStatus.PRESENT,
+      }));
+
+      await prisma.attendanceRecord.createMany({
+        data: attRecords,
+        skipDuplicates: true,
+      });
+
+      // 2. Create Published Mid-Term Exam
+      const exam = await prisma.exam.create({
+        data: {
+          instituteId: kipi.id,
+          departmentId: cstDept.id,
+          teacherId: teacher1User.teacherProfile.id,
+          subjectId: cstSem2Subject.id,
+          semester: 2,
+          shift: Shift.FIRST_SHIFT,
+          session: '2024-25',
+          name: 'Mid Term Examination 2024',
+          examType: ExamType.MID_TERM,
+          totalMarks: 100,
+          passMarks: 40,
+          examDate: new Date('2024-10-15'),
+          status: ResultPublicationStatus.PUBLISHED,
+          publishedAt: new Date('2024-10-25'),
+          remarks: 'Official Mid Term Results for CST Semester 2',
+        },
+      });
+
+      const marksData = sem2Students.map((st, idx) => {
+        const obtained = 60 + ((idx * 7) % 38);
+        const { grade, gp } = calcGrade(obtained);
+        return {
+          examId: exam.id,
+          studentId: st.id,
+          obtainedMarks: obtained,
+          totalMarks: 100,
+          percentage: obtained,
+          grade,
+          gradePoint: gp,
+          status: ResultPublicationStatus.PUBLISHED,
+          remarks: grade === 'A+' ? 'Excellent score' : 'Satisfactory performance',
+        };
+      });
+
+      await prisma.studentMark.createMany({
+        data: marksData,
+        skipDuplicates: true,
+      });
+
+      console.log('✅ Seeded live attendance session and published mid-term marks for CST Semester 2');
+    }
+  }
+
+  console.log('\n======================================================');
+  console.log('🎉 Database seeding completed successfully!');
+  console.log('======================================================');
+  console.log('🏫 Institute: Kishoreganj Polytechnic Institute (KIPI) [ONLY]');
+  console.log('🏢 Departments (4): CST, ENT, FOOD, RAC');
+  console.log('📚 Semesters: 1 through 7 (NO 8th semester exists)');
+  console.log('👨‍🏫 Teachers: 8 instructors (teacher1@gmail.com to teacher8@gmail.com)');
+  console.log('🎓 Students: 2,800 students (50 per dept per semester 1-7 per shift)');
+  console.log('👑 Super Admin: admin@edunova.com');
+  console.log('🔑 Universal Password: Password123!');
+  console.log('======================================================\n');
 }
 
 main()

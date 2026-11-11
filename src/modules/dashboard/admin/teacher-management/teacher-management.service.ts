@@ -549,4 +549,85 @@ export class TeacherManagementService {
     return this.userService.updateProfile(userId, dto, ipAddress, userAgent);
   }
 
+  /**
+   * Soft deletes a teacher and associated profile, revokes sessions, logs audit event
+   */
+  async deleteTeacher(
+    adminUser: AuthenticatedUserContext,
+    id: string,
+    ipAddress?: string,
+    userAgent?: string,
+  ) {
+    if (!this.adminPolicy.manageUsers(adminUser)) {
+      throw new ForbiddenException('You do not have permission to delete teachers');
+    }
+
+    // Find teacher by user ID or teacherProfile ID
+    const user = await this.prisma.user.findFirst({
+      where: {
+        OR: [{ id }, { teacherProfile: { id } }],
+        role: 'TEACHER',
+        deletedAt: null,
+      },
+      include: {
+        teacherProfile: {
+          include: {
+            institute: { select: { id: true, name: true, code: true } },
+          },
+        },
+      },
+    });
+
+    if (!user || !user.teacherProfile) {
+      throw new NotFoundException(`Teacher with ID '${id}' not found or already deleted`);
+    }
+
+    if (!this.adminPolicy.manageUsers(adminUser, user.teacherProfile.instituteId)) {
+      throw new ForbiddenException('You can only delete teachers from your own institute');
+    }
+
+    const now = new Date();
+
+    // Soft delete transaction
+    await this.prisma.$transaction([
+      this.prisma.user.update({
+        where: { id: user.id },
+        data: {
+          deletedAt: now,
+          status: 'DEACTIVATED',
+        },
+      }),
+      this.prisma.teacherProfile.update({
+        where: { id: user.teacherProfile.id },
+        data: {
+          deletedAt: now,
+        },
+      }),
+      this.prisma.authSession.deleteMany({
+        where: { userId: user.id },
+      }),
+    ]);
+
+    await this.auditService.logEvent({
+      actorId: adminUser.id,
+      action: 'TEACHER_SOFT_DELETED',
+      entityType: 'User',
+      entityId: user.id,
+      ipAddress,
+      userAgent,
+      metadata: {
+        teacherName: user.name,
+        teacherEmail: user.email,
+        teacherProfileId: user.teacherProfile.id,
+        instituteCode: user.teacherProfile.institute?.code,
+        instituteId: user.teacherProfile.instituteId,
+      },
+    });
+
+    return {
+      success: true,
+      message: `Teacher '${user.name}' has been soft deleted successfully`,
+    };
+  }
+
 }

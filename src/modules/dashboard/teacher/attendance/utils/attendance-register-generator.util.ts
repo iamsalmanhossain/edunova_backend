@@ -97,7 +97,7 @@ export function generateAttendanceRegisterPdf(data: AttendanceRegisterData): Pro
     const doc = new PDFDocument({
       size: 'A4',
       layout: 'landscape',
-      margin: 36,
+      margins: { top: 28, bottom: 0, left: 36, right: 36 },
       bufferPages: true,
     });
 
@@ -180,9 +180,13 @@ export function generateAttendanceRegisterPdf(data: AttendanceRegisterData): Pro
     const sessionColWidth = Math.max(22, Math.floor(360 / Math.max(1, maxSessionsDisplay)));
 
     data.students.forEach((st, idx) => {
-      // Check pagination
-      if (currentY > pageHeight - 50) {
-        doc.addPage({ size: 'A4', layout: 'landscape', margin: 36 });
+      // Check pagination (Landscape A4 height is 595.28 pt)
+      if (currentY + 18 > pageHeight - 32) {
+        doc.addPage({
+          size: 'A4',
+          layout: 'landscape',
+          margins: { top: 28, bottom: 0, left: 36, right: 36 },
+        });
         renderHeader();
         currentY = renderTableHeaders(margin + 80);
       }
@@ -191,33 +195,34 @@ export function generateAttendanceRegisterPdf(data: AttendanceRegisterData): Pro
       doc.rect(margin, currentY, contentWidth, 18).fill(rowBg);
 
       doc.fillColor('#0F172A').fontSize(8).font('Helvetica');
-      doc.text(String(idx + 1), margin + 4, currentY + 5, { width: 24 });
-      doc.font('Helvetica-Bold').text(st.rollNo, margin + 30, currentY + 5, { width: 60 });
-      doc.font('Helvetica').text(st.name, margin + 95, currentY + 5, { width: 140, ellipsis: true });
+      doc.text(String(idx + 1), margin + 4, currentY + 5, { width: 24, lineBreak: false });
+      const cleanRoll = String(st.rollNo || '').replace(/^#+/, '');
+      doc.font('Helvetica-Bold').text(cleanRoll, margin + 30, currentY + 5, { width: 60, lineBreak: false });
+      doc.font('Helvetica').text(st.name, margin + 95, currentY + 5, { width: 140, ellipsis: true, lineBreak: false });
 
       let sx = margin + 240;
       for (let i = 0; i < maxSessionsDisplay; i++) {
         const s = data.sessions[i];
         const status = st.statuses[s.id] || st.statuses[s.dateStr];
         if (status === 'PRESENT') {
-          doc.fillColor('#16A34A').font('Helvetica-Bold').text('P', sx, currentY + 5, { width: sessionColWidth, align: 'center' });
+          doc.fillColor('#16A34A').font('Helvetica-Bold').text('P', sx, currentY + 5, { width: sessionColWidth, align: 'center', lineBreak: false });
         } else if (status === 'ABSENT') {
-          doc.fillColor('#DC2626').font('Helvetica-Bold').text('A', sx, currentY + 5, { width: sessionColWidth, align: 'center' });
+          doc.fillColor('#DC2626').font('Helvetica-Bold').text('A', sx, currentY + 5, { width: sessionColWidth, align: 'center', lineBreak: false });
         } else {
-          doc.fillColor('#94A3B8').font('Helvetica').text('-', sx, currentY + 5, { width: sessionColWidth, align: 'center' });
+          doc.fillColor('#94A3B8').font('Helvetica').text('-', sx, currentY + 5, { width: sessionColWidth, align: 'center', lineBreak: false });
         }
         sx += sessionColWidth;
       }
 
       const rightStart = margin + contentWidth;
       doc.fillColor('#0F172A').font('Helvetica');
-      doc.text(String(data.totalHeld), rightStart - 160, currentY + 5, { width: 40, align: 'center' });
-      doc.fillColor('#16A34A').text(String(st.totalPresent), rightStart - 120, currentY + 5, { width: 40, align: 'center' });
-      doc.fillColor('#DC2626').text(String(st.totalAbsent), rightStart - 80, currentY + 5, { width: 40, align: 'center' });
+      doc.text(String(data.totalHeld), rightStart - 160, currentY + 5, { width: 40, align: 'center', lineBreak: false });
+      doc.fillColor('#16A34A').text(String(st.totalPresent), rightStart - 120, currentY + 5, { width: 40, align: 'center', lineBreak: false });
+      doc.fillColor('#DC2626').text(String(st.totalAbsent), rightStart - 80, currentY + 5, { width: 40, align: 'center', lineBreak: false });
 
       // Percentage color
       const pctColor = st.percentage >= 80 ? '#16A34A' : st.percentage >= 60 ? '#D97706' : '#DC2626';
-      doc.fillColor(pctColor).font('Helvetica-Bold').text(`${st.percentage.toFixed(0)}%`, rightStart - 40, currentY + 5, { width: 40, align: 'center' });
+      doc.fillColor(pctColor).font('Helvetica-Bold').text(`${st.percentage.toFixed(0)}%`, rightStart - 40, currentY + 5, { width: 40, align: 'center', lineBreak: false });
 
       currentY += 18;
     });
@@ -229,8 +234,8 @@ export function generateAttendanceRegisterPdf(data: AttendanceRegisterData): Pro
       doc.fontSize(8).fillColor('#64748B').text(
         `Page ${i + 1} of ${range.count}  |  Generated on ${new Date().toLocaleDateString('en-GB')}  |  Edunova Academic Management System`,
         margin,
-        pageHeight - 24,
-        { align: 'center', width: contentWidth },
+        pageHeight - 20,
+        { align: 'center', width: contentWidth, lineBreak: false },
       );
     }
 

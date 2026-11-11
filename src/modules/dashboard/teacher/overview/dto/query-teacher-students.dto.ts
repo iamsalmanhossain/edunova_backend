@@ -13,7 +13,7 @@ import { ShiftDto } from '../../../../auth/dto/student-register.dto.js';
 export class QueryTeacherStudentsDto {
   @IsInt()
   @Min(1)
-  @Max(8)
+  @Max(7, { message: 'semester must not be greater than 7' })
   @Type(() => Number)
   @IsOptional()
   semester?: number;

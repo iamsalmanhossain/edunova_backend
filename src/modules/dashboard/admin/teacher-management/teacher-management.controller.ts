@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -224,6 +225,38 @@ export class TeacherManagementController {
       admin,
       userId,
       dto,
+      req.ip,
+      req.headers['user-agent'],
+    );
+  }
+
+  @Can(AdminPolicy, 'manageUsers')
+  @Delete('teachers/:id')
+  @HttpCode(HttpStatus.OK)
+  async deleteTeacher(
+    @CurrentUser() admin: AuthenticatedUserContext,
+    @Param('id') id: string,
+    @Req() req: Request,
+  ) {
+    return this.teacherManagementService.deleteTeacher(
+      admin,
+      id,
+      req.ip,
+      req.headers['user-agent'],
+    );
+  }
+
+  @Can(AdminPolicy, 'manageUsers')
+  @Delete('users/:userId')
+  @HttpCode(HttpStatus.OK)
+  async deleteUser(
+    @CurrentUser() admin: AuthenticatedUserContext,
+    @Param('userId') userId: string,
+    @Req() req: Request,
+  ) {
+    return this.teacherManagementService.deleteTeacher(
+      admin,
+      userId,
       req.ip,
       req.headers['user-agent'],
     );
