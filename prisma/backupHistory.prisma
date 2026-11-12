@@ -1,0 +1,24 @@
+model BackupHistory {
+  id                  String            @id @default(uuid()) @db.Uuid
+  fileId              String?           @map("file_id") @db.VarChar(255)
+  fileName            String            @map("file_name") @db.VarChar(255)
+  fileSize            BigInt?           @map("file_size")
+  checksum            String?           @db.VarChar(128)
+  status              BackupStatus      @default(IN_PROGRESS)
+  triggeredBy         BackupTriggerType @map("triggered_by")
+  userId              String?           @map("user_id") @db.Uuid
+  encryptionAlgorithm String            @default("AES-256-GCM") @map("encryption_algorithm") @db.VarChar(50)
+  driveFolderId       String?           @map("drive_folder_id") @db.VarChar(255)
+  errorMessage        String?           @map("error_message") @db.Text
+  metadata            Json?
+  createdAt           DateTime          @default(now()) @map("created_at")
+  updatedAt           DateTime          @updatedAt @map("updated_at")
+
+  user User? @relation("UserBackups", fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([createdAt])
+  @@index([triggeredBy])
+  @@map("backup_histories")
+}
+
