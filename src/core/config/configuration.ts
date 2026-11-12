@@ -54,4 +54,22 @@ export default () => ({
     apiKey: process.env.CLOUDINARY_API_KEY || '',
     apiSecret: process.env.CLOUDINARY_API_SECRET || '',
   },
+  backup: {
+    encryptionKey: process.env.BACKUP_ENCRYPTION_KEY || '',
+    pgDumpPath: process.env.PG_DUMP_PATH || 'pg_dump',
+    retentionDays: parseInt(process.env.BACKUP_RETENTION_DAYS || '30', 10),
+    auditRetentionDays: parseInt(process.env.AUDIT_LOG_RETENTION_DAYS || '7', 10),
+    cronSchedule: process.env.BACKUP_CRON_SCHEDULE || '0 1,13 * * *',
+    retentionCronSchedule: process.env.BACKUP_RETENTION_CRON_SCHEDULE || '0 2 * * *',
+    auditRetentionCronSchedule: process.env.AUDIT_RETENTION_CRON_SCHEDULE || '0 3 * * *',
+    timezone: process.env.BACKUP_CRON_TIMEZONE || 'UTC',
+    google: {
+      clientEmail: process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL || '',
+      privateKey: (process.env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY || '').replace(/\\n/g, '\n'),
+      folderId: process.env.GOOGLE_DRIVE_BACKUP_FOLDER_ID || '',
+      clientId: process.env.GOOGLE_CLIENT_ID || '',
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
+      refreshToken: process.env.GOOGLE_REFRESH_TOKEN || '',
+    },
+  },
 });
