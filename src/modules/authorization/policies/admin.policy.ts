@@ -32,4 +32,13 @@ export class AdminPolicy {
 
     return false;
   }
+
+  /**
+   * Authorize disaster recovery, database backup, import, and restore operations.
+   * Strictly restricted to SUPER_ADMIN.
+   */
+  manageBackups(user: AuthenticatedUserContext | null): boolean {
+    if (!user || user.status !== 'ACTIVE') return false;
+    return user.role === 'SUPER_ADMIN';
+  }
 }
