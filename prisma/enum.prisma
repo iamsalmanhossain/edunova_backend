@@ -58,3 +58,9 @@ enum ResultPublicationStatus {
   PUBLISHED
 }
 
+
+enum BackupStatus {
+  IN_PROGRESS
+  SUCCESS
+  FAILED
+}
