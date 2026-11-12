@@ -58,3 +58,14 @@ enum ResultPublicationStatus {
   PUBLISHED
 }
 
+enum BackupStatus {
+  SUCCESS
+  FAILED
+  IN_PROGRESS
+}
+
+enum BackupTriggerType {
+  SCHEDULED
+  MANUAL
+}
+

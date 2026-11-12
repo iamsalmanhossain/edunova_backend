@@ -165,6 +165,48 @@ export class EnvironmentVariables {
   @IsString()
   @IsOptional()
   CLOUDINARY_API_SECRET?: string;
+
+  @IsString()
+  @IsOptional()
+  BACKUP_ENCRYPTION_KEY?: string;
+
+  @IsString()
+  @IsOptional()
+  GOOGLE_SERVICE_ACCOUNT_EMAIL?: string;
+
+  @IsString()
+  @IsOptional()
+  GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY?: string;
+
+  @IsString()
+  @IsOptional()
+  GOOGLE_DRIVE_BACKUP_FOLDER_ID?: string;
+
+  @IsString()
+  @IsOptional()
+  GOOGLE_CLIENT_ID?: string;
+
+  @IsString()
+  @IsOptional()
+  GOOGLE_CLIENT_SECRET?: string;
+
+  @IsString()
+  @IsOptional()
+  GOOGLE_REFRESH_TOKEN?: string;
+
+  @IsString()
+  @IsOptional()
+  PG_DUMP_PATH?: string;
+
+  @IsInt()
+  @Min(1)
+  @IsOptional()
+  BACKUP_RETENTION_DAYS: number = 30;
+
+  @IsInt()
+  @Min(1)
+  @IsOptional()
+  AUDIT_LOG_RETENTION_DAYS: number = 7;
 }
 
 export function validateEnvironment(config: Record<string, unknown>) {
