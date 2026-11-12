@@ -11,8 +11,9 @@
 4. [Teacher Portal Routes (শুধুমাত্র শিক্ষকদের জন্য)](#৪-teacher-portal-routes)
 5. [Student Portal Routes (শুধুমাত্র শিক্ষার্থীদের জন্য)](#৫-student-portal-routes)
 6. [Admin Portal Routes (অ্যাডমিন ও সুপার অ্যাডমিন)](#৬-admin-portal-routes)
-7. [Academic Master Data Routes (ইনস্টিটিউট, ডিপার্টমেন্ট ও সাবজেক্ট)](#৭-academic-master-data-routes)
+7. [Academic Master Data Routes (ইনস্টিটিউট, ডিপার্টমেন্ট ও কারিকুলাম)](#৭-academic-master-data-routes)
 8. [File Uploader Routes (Cloudinary ও ফাইল আপলোড)](#৮-file-uploader-routes)
+9. [Automated Database Backup & Audit Management Routes (ডাটাবেস ব্যাকআপ ও অডিট)](#৯-automated-database-backup--audit-management-routes)
 
 ---
 
@@ -178,4 +179,19 @@
 | :---: | :--- | :---: | :--- |
 | `GET` | `/uploader/signature` | Authenticated | **Cloudinary Direct Upload Signature:** সার্ভার র‍্যাম খরচ না করে ফ্রন্টএন্ড থেকে ক্লাউডিনারিতে সরাসরি আপলোড করার নিরাপদ সিগনেচার |
 | `POST` | `/uploader/upload` | Authenticated | সার্ভারের মাধ্যমে সাধারণ ফাইল বা ইমেজ আপলোড করা |
+
+---
+
+## ৯. Automated Database Backup & Audit Management Routes
+ডাটাবেস ব্যাকআপ অটোমেশন, গুগল ড্রাইভ ইন্টিগ্রেশন, AES-256 এনক্রিপশন এবং অডিট লগ লাইফসাইকেল।
+
+| Method | Endpoint | অ্যাক্সেস | বিবরণ |
+| :---: | :--- | :---: | :--- |
+| `GET` | `/backups` | Super Admin | ব্যাকআপ হিস্ট্রি দেখা (পেজিনেশন, স্ট্যাটাস ফিল্টারিং) |
+| `GET` | `/backups/:id` | Super Admin | নির্দিষ্ট ব্যাকআপের বিস্তারিত মেটাডাটা দেখা |
+| `POST` | `/backups` | Super Admin | **ম্যানুয়াল ব্যাকআপ ট্রিগার:** ইনস্ট্যান্ট ব্যাকআপ তৈরি, AES-256 এনক্রিপ্ট করে Google Drive এ আপলোড (Strict Rate Limited: ২ বার / ৫ মিনিট) |
+| `PATCH`| `/backups/:id` | Super Admin | ব্যাকআপ মেটাডাটা বা অ্যাডমিন নোট আপডেট করা |
+| `DELETE`| `/backups/:id`| Super Admin | গুগল ড্রাইভ ও ডাটাবেস উভয় স্থান থেকেই ব্যাকআপ ফাইল স্থায়ীভাবে ডিলিট করা |
+| `POST` | `/backups/:id/verify` | Super Admin | গুগল ড্রাইভ থেকে স্ট্রিম ডাউনলোড করে AES-256-GCM অথেনটিকেশন ট্যাগ ও ইন্টিগ্রিটি ভেরিফাই করা |
+| `GET` | `/backups/google-drive/test` | Super Admin | গুগল ড্রাইভ সার্ভিস অ্যাকাউন্ট ও টার্গেট ফোল্ডার কানেকশন টেস্ট |
 
