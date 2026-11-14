@@ -7,18 +7,23 @@
   "license": "UNLICENSED",
   "type": "module",
   "scripts": {
-    "build": "nest build",
+    "postinstall": "prisma generate",
+    "build": "prisma generate && nest build",
     "deploy": "nest deploy",
     "format": "prettier --write \"src/**/*.ts\"",
     "start": "nest start",
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
-    "start:prod": "node dist/main",
+    "start:prod": "node dist/main.js",
     "lint": "oxlint src/"
+  },
+  "engines": {
+    "node": ">=20.0.0"
   },
   "dependencies": {
     "@nestjs/authentication": "0.1.1",
     "@nestjs/authorization": "0.1.0",
+    "@nestjs/cli": "^12.0.0",
     "@nestjs/common": "^12.0.1",
     "@nestjs/config": "^12.0.1",
     "@nestjs/core": "^12.0.1",
@@ -40,13 +45,14 @@
     "nodemailer": "^10.2.1",
     "pdfkit": "^0.20.2",
     "pg": "^8.23.1",
+    "prisma": "^7.10.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
     "streamifier": "^0.1.1",
+    "typescript": "^6.0.2",
     "xlsx": "^0.18.5"
   },
   "devDependencies": {
-    "@nestjs/cli": "^12.0.0",
     "@nestjs/mau": "^0.2.6",
     "@nestjs/schematics": "^12.0.0",
     "@types/express": "^5.0.0",
@@ -59,10 +65,8 @@
     "dotenv": "^18.0.9",
     "oxlint": "^1.58.0",
     "prettier": "^3.4.2",
-    "prisma": "^7.10.1",
     "source-map-support": "^0.5.21",
-    "tsx": "^4.23.15",
-    "typescript": "^6.0.2"
+    "tsx": "^4.23.15"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
