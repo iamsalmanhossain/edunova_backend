@@ -14,6 +14,9 @@ importers:
       '@nestjs/authorization':
         specifier: 0.1.0
         version: 0.1.0(@nestjs/authentication@0.1.1(@nestjs/common@12.2.0(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.2.0)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/common@12.2.0(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.2.0)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/cli':
+        specifier: ^12.0.0
+        version: 12.0.10(@types/node@24.19.2)(prettier@3.9.10)
       '@nestjs/common':
         specifier: ^12.0.1
         version: 12.2.0(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0)
@@ -77,6 +80,9 @@ importers:
       pg:
         specifier: ^8.23.1
         version: 8.23.1
+      prisma:
+        specifier: ^7.10.1
+        version: 7.10.1(@types/node@24.19.2)(@types/react@19.3.0)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
       reflect-metadata:
         specifier: ^0.2.2
         version: 0.2.2
@@ -86,13 +92,13 @@ importers:
       streamifier:
         specifier: ^0.1.1
         version: 0.1.1
+      typescript:
+        specifier: ^6.0.2
+        version: 6.0.3
       xlsx:
         specifier: ^0.18.5
         version: 0.18.5
     devDependencies:
-      '@nestjs/cli':
-        specifier: ^12.0.0
-        version: 12.0.10(@types/node@24.19.2)(prettier@3.9.10)
       '@nestjs/mau':
         specifier: ^0.2.6
         version: 0.2.9
@@ -129,18 +135,12 @@ importers:
       prettier:
         specifier: ^3.4.2
         version: 3.9.10
-      prisma:
-        specifier: ^7.10.1
-        version: 7.10.1(@types/node@24.19.2)(@types/react@19.3.0)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
       source-map-support:
         specifier: ^0.5.21
         version: 0.5.21
       tsx:
         specifier: ^4.23.15
         version: 4.23.15
-      typescript:
-        specifier: ^6.0.2
-        version: 6.0.3
 
 packages:
 
