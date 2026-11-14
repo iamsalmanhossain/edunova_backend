@@ -6,8 +6,11 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as fs from 'node:fs';
-import { type drive_v3, google } from 'googleapis';
+import drivePkg from 'googleapis/build/src/apis/drive/index.js';
+import type { drive_v3 } from 'googleapis/build/src/apis/drive/v3.js';
 import type { Readable } from 'node:stream';
+
+const { drive, auth } = drivePkg;
 
 export interface DriveUploadResponse {
   fileId: string;
@@ -43,9 +46,9 @@ export class GoogleDriveService {
     // Option 1: User OAuth 2.0 (Uses user's 15GB free Google Drive storage directly - avoids Service Account 0-byte quota error!)
     if (refreshToken && clientId && clientSecret) {
       try {
-        const oauth2Client = new google.auth.OAuth2(clientId, clientSecret);
+        const oauth2Client = new auth.OAuth2(clientId, clientSecret);
         oauth2Client.setCredentials({ refresh_token: refreshToken });
-        this.drive = google.drive({ version: 'v3', auth: oauth2Client });
+        this.drive = drive({ version: 'v3', auth: oauth2Client });
         this.logger.log('Google Drive API client initialized with User OAuth 2.0 (Using personal 15GB Drive storage).');
         return;
       } catch (err: any) {
@@ -70,7 +73,7 @@ export class GoogleDriveService {
         privateKey = privateKey.replace(/\\n/g, '\n');
       }
 
-      const auth = new google.auth.GoogleAuth({
+      const googleAuth = new auth.GoogleAuth({
         credentials: {
           client_email: clientEmail,
           private_key: privateKey,
@@ -78,7 +81,7 @@ export class GoogleDriveService {
         scopes: ['https://www.googleapis.com/auth/drive'],
       });
 
-      this.drive = google.drive({ version: 'v3', auth });
+      this.drive = drive({ version: 'v3', auth: googleAuth });
       this.logger.log('Google Drive API client initialized with Service Account OAuth 2.0.');
     } catch (err: any) {
       this.logger.error(`Failed to initialize Google Drive client: ${err.message}`, err.stack);
