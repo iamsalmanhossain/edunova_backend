@@ -38,6 +38,7 @@ export class BackupCryptoService {
       return;
     }
 
+    
     const trimmed = rawKey.trim();
     if (/^[0-9a-fA-F]{64}$/.test(trimmed)) {
       this.encryptionKeyBuffer = Buffer.from(trimmed, 'hex');
