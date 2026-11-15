@@ -23,6 +23,7 @@ import { ForgotPasswordDto } from '../dto/forgot-password.dto.js';
 import { ResetPasswordDto } from '../dto/reset-password.dto.js';
 import { ClaimStudentAccountDto } from '../dto/claim-student-account.dto.js';
 import { AuthenticatedUserContext } from '../auth.constants.js';
+import { InstitutionStaffRole } from '@prisma/client';
 
 @Injectable()
 export class AuthService {
@@ -249,6 +250,34 @@ export class AuthService {
           qualification: dto.qualification?.trim() || null,
           gender: dto.gender || null,
           approvalStatus: 'PENDING',
+        },
+      });
+
+      // Auto-sync teacher profile into InstitutionStaff
+      let staffRole: InstitutionStaffRole = InstitutionStaffRole.INSTRUCTOR;
+      const desigLower = (dto.designation || '').toLowerCase();
+      if (desigLower.includes('principal') || desigLower.includes('অধ্যক্ষ')) {
+        staffRole = InstitutionStaffRole.PRINCIPAL;
+      } else if (desigLower.includes('chief') || desigLower.includes('প্রধান')) {
+        staffRole = InstitutionStaffRole.CHIEF_INSTRUCTOR;
+      } else if (desigLower.includes('junior') || desigLower.includes('জুনিয়র')) {
+        staffRole = InstitutionStaffRole.JUNIOR_INSTRUCTOR;
+      }
+
+      await tx.institutionStaff.create({
+        data: {
+          instituteId: dto.instituteId,
+          userId: newUser.id,
+          departmentId: dto.departmentId,
+          name: dto.name.trim(),
+          email,
+          phone: dto.phone || null,
+          designation: dto.designation?.trim() || 'Instructor',
+          role: staffRole,
+          shift: dto.shift as any,
+          source: 'AUTO_TEACHER',
+          isPublished: true,
+          displayOrder: staffRole === InstitutionStaffRole.PRINCIPAL ? 1 : 10,
         },
       });
 
