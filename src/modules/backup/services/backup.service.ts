@@ -348,7 +348,7 @@ export class BackupService {
     const currentMetadata = (backup.metadata as Record<string, any>) || {};
     const updatedMetadata = {
       ...currentMetadata,
-      ...(dto.metadata || {}),
+      ...dto.metadata,
       ...(dto.notes ? { adminNotes: dto.notes } : {}),
       updatedBy: actorId,
       updatedAt: new Date().toISOString(),
