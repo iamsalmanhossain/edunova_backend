@@ -17,6 +17,9 @@
     "skipLibCheck": true,
     "strict": true,
     "strictPropertyInitialization": false,
-    "types": ["node", "multer"]
+    "types": [
+      "node",
+      "multer"
+    ]
   }
 }
