@@ -81,6 +81,7 @@ async function main() {
       "subjects",
       "departments",
       "users",
+      "institution_staffs",
       "institutes"
     CASCADE;
   `);
