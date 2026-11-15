@@ -19,10 +19,10 @@ model TeacherProfile {
   createdAt       DateTime              @default(now()) @map("created_at")
   updatedAt       DateTime              @updatedAt @map("updated_at")
 
-  user       User        @relation("TeacherUser", fields: [userId], references: [id], onDelete: Cascade)
-  approvedBy User?       @relation("TeacherApprover", fields: [approvedById], references: [id], onDelete: SetNull)
-  institute  Institute   @relation(fields: [instituteId], references: [id], onDelete: Restrict)
-  department Department? @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  user               User                @relation("TeacherUser", fields: [userId], references: [id], onDelete: Cascade)
+  approvedBy         User?               @relation("TeacherApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+  institute          Institute           @relation(fields: [instituteId], references: [id], onDelete: Restrict)
+  department         Department?         @relation(fields: [departmentId], references: [id], onDelete: Restrict)
   attendanceSessions AttendanceSession[]
   exams              Exam[]
 

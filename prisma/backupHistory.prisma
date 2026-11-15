@@ -21,4 +21,3 @@ model BackupHistory {
   @@index([triggeredBy])
   @@map("backup_histories")
 }
-

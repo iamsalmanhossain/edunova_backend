@@ -9,7 +9,7 @@ model Subject {
   createdAt    DateTime  @default(now()) @map("created_at")
   updatedAt    DateTime  @updatedAt @map("updated_at")
 
-  department Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  department         Department          @relation(fields: [departmentId], references: [id], onDelete: Cascade)
   attendanceSessions AttendanceSession[]
   exams              Exam[]
 
