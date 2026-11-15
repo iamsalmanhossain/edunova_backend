@@ -1,4 +1,4 @@
-﻿import {
+import {
   BadRequestException,
   ConflictException,
   Injectable,
@@ -8,6 +8,7 @@ import { PrismaService } from '../../core/prisma/prisma.service.js';
 import { AuditService } from '../../core/audit/audit.service.js';
 import { UpdateUserProfileDto } from './dto/update-user-profile.dto.js';
 import { QueryUsersDto } from './dto/query-users.dto.js';
+import { mapTeacherDesignationToRole } from '../institution-staff/institution-staff.service.js';
 
 @Injectable()
 export class UserService {
@@ -210,6 +211,22 @@ export class UserService {
             ...(tp.bio !== undefined && { bio: tp.bio?.trim() || null }),
           },
         });
+
+        // Sync with InstitutionStaff if staff entry exists
+        await tx.institutionStaff.updateMany({
+          where: { userId },
+          data: {
+            ...(dto.name && { name: dto.name.trim() }),
+            ...(dto.phone && { phone: dto.phone.trim() }),
+            ...(dto.avatarUrl && { avatarUrl: dto.avatarUrl.trim() }),
+            ...(tp.shift && { shift: tp.shift as any }),
+            ...(tp.designation && {
+              designation: tp.designation.trim(),
+              role: mapTeacherDesignationToRole(tp.designation),
+            }),
+          },
+        });
+
       }
 
       return tx.user.findUnique({
