@@ -217,7 +217,6 @@ export class UserService {
           where: { userId },
           data: {
             ...(dto.name && { name: dto.name.trim() }),
-            ...(dto.phone && { phone: dto.phone.trim() }),
             ...(dto.avatarUrl && { avatarUrl: dto.avatarUrl.trim() }),
             ...(tp.shift && { shift: tp.shift as any }),
             ...(tp.designation && {

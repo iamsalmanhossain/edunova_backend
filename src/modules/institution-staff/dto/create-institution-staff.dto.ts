@@ -1,6 +1,5 @@
 import {
   IsBoolean,
-  IsEmail,
   IsEnum,
   IsInt,
   IsNotEmpty,
@@ -26,16 +25,6 @@ export class CreateInstitutionStaffDto {
   @MaxLength(100)
   @IsOptional()
   name?: string;
-
-  @IsEmail()
-  @MaxLength(255)
-  @IsOptional()
-  email?: string;
-
-  @IsString()
-  @MaxLength(50)
-  @IsOptional()
-  phone?: string;
 
   @IsString()
   @IsOptional()

@@ -270,8 +270,6 @@ export class AuthService {
           userId: newUser.id,
           departmentId: dto.departmentId,
           name: dto.name.trim(),
-          email,
-          phone: dto.phone || null,
           designation: dto.designation?.trim() || 'Instructor',
           role: staffRole,
           shift: dto.shift as any,

@@ -73,10 +73,7 @@ export class InstitutionStaffService {
       where.OR = [
         { designation: { contains: search, mode: 'insensitive' } },
         { name: { contains: search, mode: 'insensitive' } },
-        { email: { contains: search, mode: 'insensitive' } },
-        { phone: { contains: search, mode: 'insensitive' } },
         { user: { name: { contains: search, mode: 'insensitive' } } },
-        { user: { email: { contains: search, mode: 'insensitive' } } },
         { department: { name: { contains: search, mode: 'insensitive' } } },
       ];
     }
@@ -103,8 +100,6 @@ export class InstitutionStaffService {
             select: {
               id: true,
               name: true,
-              email: true,
-              phone: true,
               avatarUrl: true,
               status: true,
             },
@@ -113,12 +108,10 @@ export class InstitutionStaffService {
       }),
     ]);
 
-    // Format output so frontend receives resolved name, email, phone, avatarUrl seamlessly
+    // Format output so frontend receives resolved name and avatarUrl seamlessly
     const data = items.map((item) => ({
       ...item,
       resolvedName: item.user?.name || item.name || 'Unnamed Staff',
-      resolvedEmail: item.user?.email || item.email || null,
-      resolvedPhone: item.user?.phone || item.phone || null,
       resolvedAvatarUrl: item.user?.avatarUrl || item.avatarUrl || null,
     }));
 
@@ -150,8 +143,6 @@ export class InstitutionStaffService {
           select: {
             id: true,
             name: true,
-            email: true,
-            phone: true,
             avatarUrl: true,
             status: true,
           },
@@ -166,8 +157,6 @@ export class InstitutionStaffService {
     return {
       ...staff,
       resolvedName: staff.user?.name || staff.name || 'Unnamed Staff',
-      resolvedEmail: staff.user?.email || staff.email || null,
-      resolvedPhone: staff.user?.phone || staff.phone || null,
       resolvedAvatarUrl: staff.user?.avatarUrl || staff.avatarUrl || null,
     };
   }
@@ -234,8 +223,6 @@ export class InstitutionStaffService {
                 select: {
                   id: true,
                   name: true,
-                  email: true,
-                  phone: true,
                   avatarUrl: true,
                 },
               },
@@ -253,8 +240,6 @@ export class InstitutionStaffService {
         instituteId: dto.instituteId,
         userId: dto.userId || null,
         name: dto.name?.trim() || null,
-        email: dto.email?.trim().toLowerCase() || null,
-        phone: dto.phone?.trim() || null,
         avatarUrl: dto.avatarUrl?.trim() || null,
         departmentId: dto.departmentId || null,
         designation: dto.designation.trim(),
@@ -271,8 +256,6 @@ export class InstitutionStaffService {
           select: {
             id: true,
             name: true,
-            email: true,
-            phone: true,
             avatarUrl: true,
           },
         },
@@ -307,10 +290,6 @@ export class InstitutionStaffService {
           departmentId: dto.departmentId,
         }),
         ...(dto.name !== undefined && { name: dto.name?.trim() || null }),
-        ...(dto.email !== undefined && {
-          email: dto.email?.trim().toLowerCase() || null,
-        }),
-        ...(dto.phone !== undefined && { phone: dto.phone?.trim() || null }),
         ...(dto.avatarUrl !== undefined && {
           avatarUrl: dto.avatarUrl?.trim() || null,
         }),
@@ -331,8 +310,6 @@ export class InstitutionStaffService {
           select: {
             id: true,
             name: true,
-            email: true,
-            phone: true,
             avatarUrl: true,
           },
         },
@@ -417,8 +394,6 @@ export class InstitutionStaffService {
           role: staffRole,
           shift: tp.shift,
           name: tp.user.name,
-          email: tp.user.email,
-          phone: tp.user.phone,
           avatarUrl: tp.user.avatarUrl,
           deletedAt: null,
         },
@@ -427,8 +402,6 @@ export class InstitutionStaffService {
           userId: tp.userId,
           departmentId: tp.departmentId,
           name: tp.user.name,
-          email: tp.user.email,
-          phone: tp.user.phone,
           avatarUrl: tp.user.avatarUrl,
           designation: tp.designation || 'Instructor',
           role: staffRole,

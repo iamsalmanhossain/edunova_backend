@@ -4,8 +4,6 @@ model InstitutionStaff {
   userId       String?              @map("user_id") @db.Uuid
   departmentId String?              @map("department_id") @db.Uuid
   name         String?              @db.VarChar(100)
-  email        String?              @db.VarChar(255)
-  phone        String?              @db.VarChar(50)
   avatarUrl    String?              @map("avatar_url")
   designation  String               @db.VarChar(150)
   role         InstitutionStaffRole
