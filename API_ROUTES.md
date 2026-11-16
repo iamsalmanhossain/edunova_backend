@@ -15,6 +15,7 @@
 8. [File Uploader Routes (Cloudinary ও ফাইল আপলোড)](#৮-file-uploader-routes)
 9. [Automated Database Backup & Audit Management Routes (ডাটাবেস ব্যাকআপ ও অডিট)](#৯-automated-database-backup--audit-management-routes)
 10. [Institute About & Markdown Management Routes (ইনস্টিটিউট পরিচিতি ও মার্কডাউন আপলোড)](#১০-institute-about--markdown-management-routes)
+11. [Campus Management Routes (Campus Facilities, Photo Gallery ও Campus Life)](#১১-campus-management-routes)
 
 ---
 
@@ -212,4 +213,49 @@
 | `DELETE`| `/about/:id`| Admin | About সেকশন সফট-ডিলিট করা |
 | `POST` | `/about/:id/restore` | Admin | সফট-ডিলিট করা About সেকশন পুনরুদ্ধার করা |
 | `POST` | `/about/upload-readme` | Admin | **README.md প্রিভিউ টুল:** সেভ করার পূর্বে যে কোনো `.md` ফাইল আপলোড করে তাৎক্ষণিক মার্কডাউন টেক্সট এক্সট্রাক্ট ও প্রিভিউ করা |
+
+---
+
+## ১১. Campus Management Routes
+ক্যাম্পাসের সুযোগ-সুবিধা (Facilities), ফটো গ্যালারি অ্যালবাম (Photo Gallery) এবং সহ-শিক্ষা ও ক্যাম্পাস লাইফ (Campus Life) এর জন্য তৈরি করা এন্টারপ্রাইজ-গ্রেড এন্ডপয়েন্ট।
+
+### ক. Campus Facilities (`/campus/facilities`)
+| Method | Endpoint | অ্যাক্সেস | বিবরণ |
+| :---: | :--- | :---: | :--- |
+| `GET` | `/campus/facilities` | Public | **পাবলিক তালিকা:** ক্যাম্পাসের সকল ল্যাব, ওয়ার্কশপ, লাইব্রেরি ও সুবিধার তালিকা (`?category=LABORATORY`, `?search=keyword` ফিল্টারসহ) |
+| `GET` | `/campus/facilities/admin/all` | Admin | ড্রাফট ও সফট-ডিলিটসহ সকল ফ্যাসিলিটির তালিকা দেখা |
+| `GET` | `/campus/facilities/:id` | Public | আইডি বা স্লাগ (`:id` or `:slug`) দিয়ে নির্দিষ্ট কোনো ফ্যাসিলিটির বিস্তারিত দেখা |
+| `POST` | `/campus/facilities` | Admin | **নতুন সুবিধা যুক্ত করা:** ইমেজ ফাইল আপলোড (`image` ফিল্ডে) সহ ল্যাব/সুবিধার বিবরণ, ফিচারসমূহ ও ক্যাটাগরি তৈরি |
+| `PATCH`| `/campus/facilities/:id` | Admin | ফ্যাসিলিটির বিবরণ, ক্যাটাগরি বা নতুন ছবি আপডেট করা |
+| `DELETE`| `/campus/facilities/:id` | Admin | কোনো সুবিধা সফট-ডিলিট করা |
+| `POST` | `/campus/facilities/:id/restore` | Admin | সফট-ডিলিট করা সুবিধা পুনরুদ্ধার করা |
+
+### খ. Photo Gallery Albums & Image Management (`/campus/gallery`)
+অ্যালবাম ভিত্তিক ফটো গ্যালারি আর্কিটেকচার। প্রতিটি অ্যালবামে একটি শিরোনাম (`title`), কভার ছবি (`coverImage`), এবং তার অধীনে অগণিত ছবি (`images: [{ id, url, caption, order }]`) থাকতে পারে। অ্যাডমিন যেকোনো সময় বিদ্যমান অ্যালবামে নতুন ছবি যুক্ত বা একক কোনো ছবি ডিলিট করতে পারেন।
+
+| Method | Endpoint | অ্যাক্সেস | বিবরণ |
+| :---: | :--- | :---: | :--- |
+| `GET` | `/campus/gallery` | Public | **পাবলিক অ্যালবাম লিস্ট:** প্রকাশিত সকল ফটো গ্যালারি অ্যালবাম ও প্রতিটি অ্যালবামের কভার ইমেজ ও ছবির সংখ্যা দেখা |
+| `GET` | `/campus/gallery/admin/all` | Admin | ড্রাফটসহ সকল অ্যালবাম দেখা |
+| `GET` | `/campus/gallery/:id` | Public | **অ্যালবামের পূর্ণাঙ্গ ছবি ভিউ:** নির্দিষ্ট অ্যালবামের আইডি দিয়ে তার আওতাধীন সকল ছবি, ক্যাপশন ও মেটাডাটা দেখা |
+| `POST` | `/campus/gallery` | Admin | **নতুন ফটো অ্যালবাম তৈরি:** কভার ইমেজ (`cover` ফাইল) এবং একসাথে ৩০টি ছবি (`images` ফাইল অ্যারে) আপলোড করে অ্যালবাম তৈরি |
+| `PATCH`| `/campus/gallery/:id` | Admin | অ্যালবামের শিরোনাম, বিবরণ, ক্যাটাগরি, ইভেন্ট তারিখ বা কভার ইমেজ আপডেট করা |
+| `POST` | `/campus/gallery/:id/images` | Admin | **বিদ্যমান অ্যালবামে নতুন ছবি যোগ করা:** মাল্টিপল ইমেজ ফাইল (`images` ফিল্ডে ৩০টি পর্যন্ত) অথবা সরাসরি URL অ্যারে পাঠিয়ে এক্সিস্টিং অ্যালবামে নতুন ছবি যুক্ত করা |
+| `DELETE`| `/campus/gallery/:id/images/:imageId` | Admin | **একক ছবি ডিলিট করা:** অ্যালবামের মধ্য থেকে নির্দিষ্ট একটি ছবির `imageId` দিয়ে শুধুমাত্র সেই ছবিটি সফলভাবে রিমুভ করা |
+| `DELETE`| `/campus/gallery/:id` | Admin | সম্পূর্ণ অ্যালবামটি সফট-ডিলিট করা |
+| `POST` | `/campus/gallery/:id/restore` | Admin | সফট-ডিলিট হওয়া অ্যালবাম পুনরুদ্ধার করা |
+
+### গ. Campus Life & Co-curricular (`/campus/life`)
+ক্লাব, বিতর্ক দল, প্রোগ্রামিং সোসাইটি, রোবোটিক্স ক্লাব, খেলাধুলা ও বার্ষিক সাংস্কৃতিক উৎসবের জন্য ডেডিকেটেড এন্ডপয়েন্ট।
+
+| Method | Endpoint | অ্যাক্সেস | বিবরণ |
+| :---: | :--- | :---: | :--- |
+| `GET` | `/campus/life` | Public | **পাবলিক ক্যাম্পাস লাইফ:** সক্রিয় সকল ক্লাব ও সোসাইটির তালিকা (`?category=CLUB`, `?category=EVENT` ফিল্টারসহ) |
+| `GET` | `/campus/life/admin/all` | Admin | ড্রাফটসহ সকল ক্যাম্পাস লাইফ আইটেম দেখা |
+| `GET` | `/campus/life/:id` | Public | নির্দিষ্ট কোনো ক্লাবের বিস্তারিত তথ্য, কার্যক্রমের তালিকা ও যোগাযোগের ইমেইল দেখা |
+| `POST` | `/campus/life` | Admin | **নতুন ক্লাব/ইভেন্ট যুক্ত করা:** ইমেজ ফাইল আপলোড (`image` ফিল্ডে) সহ ক্লাবের নাম, কার্যক্রম ও যোগাযোগের তথ্য যোগ |
+| `PATCH`| `/campus/life/:id` | Admin | ক্লাবের তথ্য, ছবি বা কার্যক্রমের তালিকা আপডেট করা |
+| `DELETE`| `/campus/life/:id` | Admin | ক্যাম্পাস লাইফ আইটেম সফট-ডিলিট করা |
+| `POST` | `/campus/life/:id/restore` | Admin | সফট-ডিলিট করা আইটেম পুনরুদ্ধার করা |
+
 

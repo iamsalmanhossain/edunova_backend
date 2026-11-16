@@ -18,6 +18,9 @@ model Institute {
   exams                Exam[]
   institutionStaffs    InstitutionStaff[]
   abouts               InstituteAbout[]
+  facilities           CampusFacility[]
+  galleries            CampusGallery[]
+  campusLife           CampusLife[]
 
   @@index([division])
   @@index([district])
