@@ -14,6 +14,7 @@
 7. [Academic Master Data Routes (ইনস্টিটিউট, ডিপার্টমেন্ট ও কারিকুলাম)](#৭-academic-master-data-routes)
 8. [File Uploader Routes (Cloudinary ও ফাইল আপলোড)](#৮-file-uploader-routes)
 9. [Automated Database Backup & Audit Management Routes (ডাটাবেস ব্যাকআপ ও অডিট)](#৯-automated-database-backup--audit-management-routes)
+10. [Institute About & Markdown Management Routes (ইনস্টিটিউট পরিচিতি ও মার্কডাউন আপলোড)](#১০-institute-about--markdown-management-routes)
 
 ---
 
@@ -194,4 +195,21 @@
 | `DELETE`| `/backups/:id`| Super Admin | গুগল ড্রাইভ ও ডাটাবেস উভয় স্থান থেকেই ব্যাকআপ ফাইল স্থায়ীভাবে ডিলিট করা |
 | `POST` | `/backups/:id/verify` | Super Admin | গুগল ড্রাইভ থেকে স্ট্রিম ডাউনলোড করে AES-256-GCM অথেনটিকেশন ট্যাগ ও ইন্টিগ্রিটি ভেরিফাই করা |
 | `GET` | `/backups/google-drive/test` | Super Admin | গুগল ড্রাইভ সার্ভিস অ্যাকাউন্ট ও টার্গেট ফোল্ডার কানেকশন টেস্ট |
+
+---
+
+## ১০. Institute About & Markdown Management Routes
+ইনস্টিটিউটের পরিচিতি, মিশন, ভিশন, গ্যালারি ইমেজ এবং `README.md` ফাইল আপলোডের পূর্ণাঙ্গ ম্যানেজমেন্ট রুট।
+
+| Method | Endpoint | অ্যাক্সেস | বিবরণ |
+| :---: | :--- | :---: | :--- |
+| `GET` | `/about` | Public | **পাবলিক About পেজ ডেটা:** মূল প্রতিষ্ঠানের প্রধান পরিচিতি, মিশন, ভিশন, গ্যালারি ইমেজ ও পূর্ণাঙ্গ মার্কডাউন কন্টেন্ট পাওয়া (`?slug=main` ও `?instituteId=UUID` ফিল্টারসহ) |
+| `GET` | `/about/all` | Public | সমস্ত প্রকাশিত About সেকশনের তালিকা দেখা |
+| `GET` | `/about/admin/all` | Admin | ড্রাফট ও সফট-ডিলিটসহ সকল About সেকশন দেখা |
+| `GET` | `/about/:id` | Public | নির্দিষ্ট About রেকর্ডের বিস্তারিত তথ্য |
+| `POST` | `/about` | Admin | **নতুন About তৈরি:** মাল্টিপার্ট ফর্মে সরাসরি `README.md` ফাইল আপলোড, ব্যানার ইমেজ, গ্যালারি ইমেজ ও টেক্সট কন্টেন্ট যুক্ত করা |
+| `PATCH`| `/about/:id` | Admin | **About আপডেট:** কন্টেন্ট এডিট, নতুন `README.md` বা নতুন ছবি আপলোড করে প্রতিস্থাপন করা |
+| `DELETE`| `/about/:id`| Admin | About সেকশন সফট-ডিলিট করা |
+| `POST` | `/about/:id/restore` | Admin | সফট-ডিলিট করা About সেকশন পুনরুদ্ধার করা |
+| `POST` | `/about/upload-readme` | Admin | **README.md প্রিভিউ টুল:** সেভ করার পূর্বে যে কোনো `.md` ফাইল আপলোড করে তাৎক্ষণিক মার্কডাউন টেক্সট এক্সট্রাক্ট ও প্রিভিউ করা |
 

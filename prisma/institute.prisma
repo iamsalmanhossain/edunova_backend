@@ -17,6 +17,7 @@ model Institute {
   attendanceSessions   AttendanceSession[]
   exams                Exam[]
   institutionStaffs    InstitutionStaff[]
+  abouts               InstituteAbout[]
 
   @@index([division])
   @@index([district])

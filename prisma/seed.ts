@@ -806,6 +806,81 @@ async function main() {
     }
   }
 
+  // ==========================================
+  // SEED INSTITUTE ABOUT CONTENT (MARKDOWN)
+  // ==========================================
+  const kipiAboutContent = `# Welcome to Kishoreganj Polytechnic Institute (KIPI)
+
+Kishoreganj Polytechnic Institute (KIPI) is a leading government technical education institution located in Kishoreganj, Dhaka division, Bangladesh. Operating under the Directorate of Technical Education (DTE) and affiliated with the Bangladesh Technical Education Board (BTEB), KIPI offers accredited 4-year Diploma in Engineering programs.
+
+---
+
+## 🏛️ Our Mission & Objectives
+- **Excellence in Pedagogy**: Deliver top-tier technical and vocational education equipped with modern laboratories and cutting-edge workshops.
+- **Industry Readiness**: Equip diploma engineers with direct industrial competencies, hands-on skills, and problem-solving mindsets.
+- **Ethical Leadership**: Cultivate professional ethics, innovation, and leadership for national infrastructural transformation.
+
+---
+
+## 🏢 Academic Departments
+1. **Computer Science & Technology (CST)**: Software development, computer networking, database management, and emerging web technologies.
+2. **Electronics Technology (ENT)**: Telecommunications, embedded systems, microcontrollers, and industrial automation.
+3. **Food Technology (FOOD)**: Food processing, quality control, microbiology, and agricultural biochemistry.
+4. **Refrigeration & Air Conditioning Technology (RAC)**: HVAC systems, thermal dynamics, commercial cooling, and green energy maintenance.
+
+---
+
+## 🌟 Campus Highlights & Facilities
+- Modern air-conditioned Computer Labs with gigabit networking
+- Comprehensive Electronics and Robotics Experimentation Kits
+- Advanced Food Processing and Quality Assurance Testing Labs
+- Central Library with over 15,000 engineering and reference titles
+- Active extracurriculars: Rover Scout Unit, Sports Club, and Tech Placement Cell`;
+
+  await prisma.instituteAbout.upsert({
+    where: {
+      instituteId_slug: {
+        instituteId: kipi.id,
+        slug: 'main',
+      },
+    },
+    update: {
+      title: 'About Kishoreganj Polytechnic Institute',
+      tagline: 'Empowering Engineering Minds with Purpose & Precision',
+      content: kipiAboutContent,
+      bannerUrl: 'https://images.unsplash.com/photo-1541339907198-e08756dedf3f?q=80&w=1200&auto=format&fit=crop',
+      images: [
+        'https://images.unsplash.com/photo-1562774053-701939374585?q=80&w=1000&auto=format&fit=crop',
+        'https://images.unsplash.com/photo-1581092918056-0c4c3acd3789?q=80&w=1000&auto=format&fit=crop',
+      ],
+      mission: 'To impart quality technical education, hands-on skills, and innovation mindset to youth for the industrial growth of Bangladesh.',
+      vision: 'To emerge as a premier center of technical excellence in South Asia.',
+      history: 'Established as a premier polytechnic institute in Kishoreganj to meet the rising demand for skilled technical professionals across the nation.',
+      markdownFile: 'README.md',
+      isPublished: true,
+      deletedAt: null,
+    },
+    create: {
+      instituteId: kipi.id,
+      slug: 'main',
+      title: 'About Kishoreganj Polytechnic Institute',
+      tagline: 'Empowering Engineering Minds with Purpose & Precision',
+      content: kipiAboutContent,
+      bannerUrl: 'https://images.unsplash.com/photo-1541339907198-e08756dedf3f?q=80&w=1200&auto=format&fit=crop',
+      images: [
+        'https://images.unsplash.com/photo-1562774053-701939374585?q=80&w=1000&auto=format&fit=crop',
+        'https://images.unsplash.com/photo-1581092918056-0c4c3acd3789?q=80&w=1000&auto=format&fit=crop',
+      ],
+      mission: 'To impart quality technical education, hands-on skills, and innovation mindset to youth for the industrial growth of Bangladesh.',
+      vision: 'To emerge as a premier center of technical excellence in South Asia.',
+      history: 'Established as a premier polytechnic institute in Kishoreganj to meet the rising demand for skilled technical professionals across the nation.',
+      markdownFile: 'README.md',
+      isPublished: true,
+    },
+  });
+
+  console.log('✅ Seeded Institute About profile with rich Markdown and images');
+
   console.log('\n======================================================');
   console.log('🎉 Database seeding completed successfully!');
   console.log('======================================================');
