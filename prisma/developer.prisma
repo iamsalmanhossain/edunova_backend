@@ -1,0 +1,24 @@
+model Developer {
+  id                String    @id @default(uuid()) @db.Uuid
+  name              String    @db.VarChar(100)
+  title             String    @db.VarChar(150)
+  tagline           String?   @db.VarChar(250)
+  bio               String    @db.Text
+  avatarUrl         String?   @map("avatar_url")
+  skills            String[]  @default([])
+  githubUrl         String?   @map("github_url")
+  linkedinUrl       String?   @map("linkedin_url")
+  portfolioUrl      String?   @map("portfolio_url")
+  email             String?   @db.VarChar(100)
+  phone             String?   @db.VarChar(50)
+  location          String?   @db.VarChar(100)
+  isAvailableForHire Boolean  @default(true) @map("is_available_for_hire")
+  isPublished       Boolean   @default(true) @map("is_published")
+  deletedAt         DateTime? @map("deleted_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  @@index([isPublished])
+  @@index([deletedAt])
+  @@map("developers")
+}

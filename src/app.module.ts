@@ -25,6 +25,7 @@ import { BackupModule } from './modules/backup/backup.module.js';
 import { InstitutionStaffModule } from './modules/institution-staff/institution-staff.module.js';
 import { AboutModule } from './modules/about/about.module.js';
 import { CampusModule } from './modules/campus/campus.module.js';
+import { DeveloperModule } from './modules/developer/developer.module.js';
 
 import { GlobalExceptionFilter } from './common/filters/http-exception.filter.js';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor.js';
@@ -65,6 +66,7 @@ import { TransformInterceptor } from './common/interceptors/transform.intercepto
     InstitutionStaffModule,
     AboutModule,
     CampusModule,
+    DeveloperModule,
   ],
   controllers: [AppController],
   providers: [
