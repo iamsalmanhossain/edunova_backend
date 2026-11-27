@@ -92,23 +92,7 @@ export class EnvironmentVariables {
 
   @IsString()
   @IsOptional()
-  SMTP_HOST?: string;
-
-  @IsInt()
-  @IsOptional()
-  SMTP_PORT: number = 587;
-
-  @IsBoolean()
-  @IsOptional()
-  SMTP_SECURE: boolean = false;
-
-  @IsString()
-  @IsOptional()
-  SMTP_USER?: string;
-
-  @IsString()
-  @IsOptional()
-  SMTP_PASSWORD?: string;
+  BREVO_API_KEY?: string;
 
   @IsString()
   @IsOptional()
