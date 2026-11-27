@@ -16,5 +16,6 @@ model Subject {
   @@unique([departmentId, code])
   @@index([departmentId, semester])
   @@index([deletedAt])
+  @@index([updatedAt])
   @@map("subjects")
 }
