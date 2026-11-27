@@ -1,6 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import nodemailer, { Transporter } from 'nodemailer';
 
 export interface SendMailOptions {
   to: string;
@@ -9,57 +8,68 @@ export interface SendMailOptions {
   html: string;
 }
 
+const BREVO_API_URL = 'https://api.brevo.com/v3/smtp/email';
+
 @Injectable()
 export class EmailService {
   private readonly logger = new Logger(EmailService.name);
-  private transporter: Transporter;
-  private isConfigured = false;
-  private fromAddress: string;
+  private readonly brevoApiKey: string;
+  private readonly fromEmail: string;
+  private readonly fromName: string;
+  private readonly isConfigured: boolean;
 
   constructor(private readonly configService: ConfigService) {
-    const host = this.configService.get<string>('email.host', '');
-    const port = this.configService.get<number>('email.port', 587);
-    const secure = this.configService.get<boolean>('email.secure', false);
-    const user = this.configService.get<string>('email.user', '');
-    const pass = this.configService.get<string>('email.password', '');
-    const fromName = this.configService.get<string>('email.fromName', 'Edunova IMS');
-    const from = this.configService.get<string>('email.from', 'no-reply@edunova.ac.bd');
+    this.brevoApiKey = this.configService.get<string>('email.brevoApiKey', '');
+    this.fromName = this.configService.get<string>('email.fromName', 'Edunova IMS');
+    this.fromEmail = this.configService.get<string>('email.from', 'no-reply@edunova.ac.bd');
+    this.isConfigured = Boolean(this.brevoApiKey);
 
-    this.fromAddress = `"${fromName}" <${from}>`;
-
-    if (host && user) {
-      this.transporter = nodemailer.createTransport({
-        host,
-        port,
-        secure,
-        auth: { user, pass },
-        connectionTimeout: 5000,
-        greetingTimeout: 5000,
-        socketTimeout: 8000,
-      });
-      this.isConfigured = true;
-      this.logger.log(`SMTP transport initialized for host: ${host}`);
+    if (this.isConfigured) {
+      this.logger.log('Brevo HTTP email transport initialized.');
     } else {
-      // Development mock transporter (logs delivery metadata without exposing sensitive secrets)
-      this.transporter = nodemailer.createTransport({
-        jsonTransport: true,
-      });
       this.logger.warn(
-        'SMTP_HOST not fully configured. Using JSON transport for development testing.',
+        'BREVO_API_KEY not configured. Emails will be logged in development mock mode.',
       );
     }
   }
 
   async sendMail(options: SendMailOptions): Promise<boolean> {
+    if (!this.isConfigured) {
+      this.logger.log(
+        `[DEV MOCK EMAIL] To: ${options.to} | Subject: ${options.subject}`,
+      );
+      return true;
+    }
+
     try {
-      await this.transporter.sendMail({
-        from: this.fromAddress,
-        to: options.to,
-        subject: options.subject,
-        text: options.text,
-        html: options.html,
+      const response = await fetch(BREVO_API_URL, {
+        method: 'POST',
+        headers: {
+          accept: 'application/json',
+          'api-key': this.brevoApiKey,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          sender: { name: this.fromName, email: this.fromEmail },
+          to: [{ email: options.to }],
+          subject: options.subject,
+          htmlContent: options.html,
+          textContent: options.text,
+        }),
+        signal: AbortSignal.timeout(8000),
       });
-      this.logger.log(`Email dispatched successfully to: ${options.to} | Subject: ${options.subject}`);
+
+      if (!response.ok) {
+        const errorBody = await response.text();
+        this.logger.error(
+          `Brevo API error (${response.status}) sending email to ${options.to}: ${errorBody}`,
+        );
+        return false;
+      }
+
+      this.logger.log(
+        `Email dispatched successfully to: ${options.to} | Subject: ${options.subject}`,
+      );
       return true;
     } catch (error: any) {
       this.logger.error(`Failed to send email to ${options.to}: ${error.message}`);
