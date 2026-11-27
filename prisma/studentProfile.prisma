@@ -28,5 +28,6 @@ model StudentProfile {
   @@unique([instituteId, departmentId, shift, rollNo])
   @@index([instituteId, departmentId, semester, shift])
   @@index([deletedAt])
+  @@index([updatedAt])
   @@map("student_profiles")
 }
