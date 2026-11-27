@@ -24,6 +24,7 @@ model AttendanceSession {
   @@index([teacherId, date])
   @@index([instituteId, departmentId, semester, shift, date, type])
   @@index([deletedAt])
+  @@index([updatedAt])
   @@map("attendance_sessions")
 }
 
@@ -33,6 +34,7 @@ model AttendanceRecord {
   studentId String           @map("student_id") @db.Uuid
   status    AttendanceStatus
   remarks   String?          @db.VarChar(150)
+  deletedAt DateTime?        @map("deleted_at")
   createdAt DateTime         @default(now()) @map("created_at")
   updatedAt DateTime         @updatedAt @map("updated_at")
 
@@ -42,5 +44,7 @@ model AttendanceRecord {
   @@unique([sessionId, studentId])
   @@index([studentId, status])
   @@index([sessionId])
+  @@index([deletedAt])
+  @@index([updatedAt])
   @@map("attendance_records")
 }

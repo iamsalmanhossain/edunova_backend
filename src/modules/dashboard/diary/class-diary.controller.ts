@@ -3,6 +3,8 @@ import {
   Controller,
   Delete,
   Get,
+  Patch,
+  Put,
   HttpCode,
   HttpStatus,
   Param,
@@ -16,6 +18,7 @@ import { TeacherPolicy } from '../../authorization/policies/teacher.policy.js';
 import { StudentPolicy } from '../../authorization/policies/student.policy.js';
 import { ClassDiaryService } from './class-diary.service.js';
 import { CreateDiaryEntryDto } from './dto/create-diary-entry.dto.js';
+import { UpdateDiaryEntryDto } from './dto/update-diary-entry.dto.js';
 
 @Controller(['dashboard', 'api/v1/dashboard'])
 export class ClassDiaryController {
@@ -48,7 +51,30 @@ export class ClassDiaryController {
   }
 
   /**
-   * 3. Teacher deletes a diary entry
+   * 3. Teacher updates an existing diary entry
+   */
+  @Can(TeacherPolicy, 'teachClass')
+  @Patch(['teacher/diary/:id', 'diary/:id'])
+  async updateDiaryEntry(
+    @CurrentUser() user: AuthenticatedUserContext,
+    @Param('id') id: string,
+    @Body() dto: UpdateDiaryEntryDto,
+  ) {
+    return this.diaryService.updateDiaryEntry(user.id, id, dto);
+  }
+
+  @Can(TeacherPolicy, 'teachClass')
+  @Put(['teacher/diary/:id', 'diary/:id'])
+  async updateDiaryEntryPut(
+    @CurrentUser() user: AuthenticatedUserContext,
+    @Param('id') id: string,
+    @Body() dto: UpdateDiaryEntryDto,
+  ) {
+    return this.diaryService.updateDiaryEntry(user.id, id, dto);
+  }
+
+  /**
+   * 4. Teacher deletes a diary entry
    */
   @Can(TeacherPolicy, 'teachClass')
   @Delete('teacher/diary/:id')

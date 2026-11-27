@@ -638,9 +638,9 @@ export class AuthService {
       },
     });
 
-    // 7. Record session in PostgreSQL auth_sessions
+    // 7. Record session in PostgreSQL auth_sessions (30 days for offline-friendly mobile sessions)
     const refreshTokenHash = createHash('sha256').update(issued.refreshToken).digest('hex');
-    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
+    const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000); // 30 days
 
     await this.prisma.authSession.create({
       data: {
@@ -680,6 +680,29 @@ export class AuthService {
         instituteId,
         ...(user.role === 'TEACHER' && {
           teacherApprovalStatus: user.teacherProfile?.approvalStatus ?? 'PENDING',
+          teacherProfile: user.teacherProfile
+            ? {
+                id: user.teacherProfile.id,
+                departmentId: user.teacherProfile.departmentId,
+                shift: user.teacherProfile.shift,
+                designation: user.teacherProfile.designation,
+                approvalStatus: user.teacherProfile.approvalStatus,
+                instituteId: user.teacherProfile.instituteId,
+              }
+            : null,
+        }),
+        ...(user.role === 'STUDENT' && {
+          studentProfile: user.studentProfile
+            ? {
+                id: user.studentProfile.id,
+                departmentId: user.studentProfile.departmentId,
+                rollNo: user.studentProfile.rollNo,
+                registrationNo: user.studentProfile.registrationNo,
+                semester: user.studentProfile.semester,
+                shift: user.studentProfile.shift,
+                instituteId: user.studentProfile.instituteId,
+              }
+            : null,
         }),
       },
       accessToken: issued.accessToken,

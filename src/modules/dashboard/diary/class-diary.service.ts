@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../../../core/prisma/prisma.service.js';
 import { NotificationService } from '../notification/notification.service.js';
 import { CreateDiaryEntryDto } from './dto/create-diary-entry.dto.js';
+import { UpdateDiaryEntryDto } from './dto/update-diary-entry.dto.js';
 
 export interface DiaryEntryMetadata {
   id: string;
@@ -458,23 +459,104 @@ export class ClassDiaryService {
   }
 
   /**
-   * 5. Delete diary entry
+   * Helper: Find diary log by logId or metadata.id
    */
-  async deleteDiaryEntry(teacherUserId: string, logId: string) {
-    const log = await this.prisma.auditLog.findUnique({
-      where: { id: logId },
+  private async findDiaryLog(teacherUserId: string, logIdOrEntryId: string) {
+    let log = await this.prisma.auditLog.findUnique({
+      where: { id: logIdOrEntryId },
     });
 
+    if (!log) {
+      const allTeacherLogs = await this.prisma.auditLog.findMany({
+        where: { action: 'CLASS_DIARY_ENTRY', actorId: teacherUserId },
+      });
+      log = allTeacherLogs.find((l) => (l.metadata as any)?.id === logIdOrEntryId) || null;
+    }
+
     if (!log || log.action !== 'CLASS_DIARY_ENTRY') {
-      throw new NotFoundException('Diary entry not found');
+      throw new NotFoundException('Class diary entry not found');
     }
 
     if (log.actorId !== teacherUserId) {
-      throw new ForbiddenException('You can only delete your own diary entries');
+      throw new ForbiddenException('You can only manage your own diary entries');
     }
 
+    return log;
+  }
+
+  /**
+   * 5. Teacher updates existing diary entry
+   */
+  async updateDiaryEntry(
+    teacherUserId: string,
+    logIdOrEntryId: string,
+    dto: UpdateDiaryEntryDto,
+  ) {
+    const teacher = await this.getAuthorizedTeacher(teacherUserId);
+    const profile = teacher.teacherProfile!;
+    const log = await this.findDiaryLog(teacher.id, logIdOrEntryId);
+
+    const prevMeta = log.metadata as unknown as DiaryEntryMetadata;
+
+    let targetSubject = null;
+    if (dto.subjectId && dto.subjectId !== prevMeta.subjectId) {
+      targetSubject = await this.prisma.subject.findUnique({
+        where: { id: dto.subjectId },
+        include: { department: true },
+      });
+      if (!targetSubject || targetSubject.deletedAt) {
+        throw new NotFoundException('Selected subject not found');
+      }
+      if (targetSubject.departmentId !== profile.departmentId) {
+        throw new BadRequestException('Selected subject does not belong to your department');
+      }
+    }
+
+    const updatedMetadata: DiaryEntryMetadata = {
+      ...prevMeta,
+      subjectId: targetSubject ? targetSubject.id : (dto.subjectId || prevMeta.subjectId),
+      subjectName: targetSubject ? targetSubject.name : prevMeta.subjectName,
+      subjectCode: targetSubject ? targetSubject.code : prevMeta.subjectCode,
+      semester: dto.semester !== undefined ? Number(dto.semester) : prevMeta.semester,
+      date: dto.date || prevMeta.date,
+      chapter: dto.chapter !== undefined ? dto.chapter.trim() : prevMeta.chapter,
+      topicsTaught: dto.topicsTaught !== undefined ? dto.topicsTaught.trim() : prevMeta.topicsTaught,
+      nextClassPlan: dto.nextClassPlan !== undefined ? dto.nextClassPlan.trim() : prevMeta.nextClassPlan,
+      classNoteUrl: dto.classNoteUrl !== undefined ? dto.classNoteUrl.trim() : prevMeta.classNoteUrl,
+      classNoteTitle: dto.classNoteTitle !== undefined ? dto.classNoteTitle.trim() : prevMeta.classNoteTitle,
+      hasExam: dto.hasExam !== undefined ? !!dto.hasExam : prevMeta.hasExam,
+      examTitle: dto.examTitle !== undefined ? dto.examTitle.trim() : prevMeta.examTitle,
+      examDate: dto.examDate !== undefined ? dto.examDate : prevMeta.examDate,
+      examType: dto.examType !== undefined ? dto.examType : prevMeta.examType,
+      examSyllabus: dto.examSyllabus !== undefined ? dto.examSyllabus.trim() : prevMeta.examSyllabus,
+    };
+
+    const updatedLog = await this.prisma.auditLog.update({
+      where: { id: log.id },
+      data: {
+        entityId: updatedMetadata.subjectId,
+        metadata: updatedMetadata as any,
+      },
+    });
+
+    return {
+      success: true,
+      message: 'Class diary entry updated successfully.',
+      data: {
+        ...updatedMetadata,
+        logId: updatedLog.id,
+      },
+    };
+  }
+
+  /**
+   * 6. Delete diary entry
+   */
+  async deleteDiaryEntry(teacherUserId: string, logIdOrEntryId: string) {
+    const log = await this.findDiaryLog(teacherUserId, logIdOrEntryId);
+
     await this.prisma.auditLog.delete({
-      where: { id: logId },
+      where: { id: log.id },
     });
 
     return {

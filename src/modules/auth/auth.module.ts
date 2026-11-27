@@ -22,7 +22,7 @@ import { JwtAuthProvider } from './providers/jwt-auth.provider.js';
           ttl: (config.get<string>('auth.accessTokenTtl', '15m') as any),
         },
         refreshToken: {
-          ttl: (config.get<string>('auth.refreshTokenTtl', '7d') as any),
+          ttl: (config.get<string>('auth.refreshTokenTtl', '30d') as any),
         },
       }),
     }),

@@ -1,0 +1,42 @@
+import { Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsEnum,
+  IsISO8601,
+  IsObject,
+  IsOptional,
+  IsUUID,
+  ValidateNested,
+} from 'class-validator';
+
+export enum SyncAction {
+  MARK_ATTENDANCE = 'MARK_ATTENDANCE',
+  CREATE_EXAM = 'CREATE_EXAM',
+  SAVE_MARKS = 'SAVE_MARKS',
+  PUBLISH_RESULT = 'PUBLISH_RESULT',
+  UPDATE_STUDENT_PROFILE = 'UPDATE_STUDENT_PROFILE',
+}
+
+export class SyncMutationItemDto {
+  @IsUUID()
+  clientMutationId!: string;
+
+  @IsEnum(SyncAction)
+  action!: SyncAction;
+
+  @IsObject()
+  payload!: Record<string, any>;
+
+  @IsOptional()
+  @IsISO8601()
+  clientTimestamp?: string;
+}
+
+export class SyncPushDto {
+  @IsArray()
+  @ArrayMaxSize(100)
+  @ValidateNested({ each: true })
+  @Type(() => SyncMutationItemDto)
+  mutations!: SyncMutationItemDto[];
+}

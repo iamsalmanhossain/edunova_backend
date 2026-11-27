@@ -29,6 +29,7 @@ model Exam {
   @@index([teacherId, status])
   @@index([instituteId, departmentId, semester, shift, session])
   @@index([deletedAt])
+  @@index([updatedAt])
   @@map("exams")
 }
 
@@ -54,5 +55,6 @@ model StudentMark {
   @@index([studentId, status])
   @@index([examId, status])
   @@index([deletedAt])
+  @@index([updatedAt])
   @@map("student_marks")
 }

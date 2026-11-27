@@ -1,0 +1,11 @@
+model SyncMutation {
+  id        String   @id @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  action    String   @db.VarChar(80)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("sync_mutations")
+}
