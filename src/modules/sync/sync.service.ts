@@ -1,0 +1,554 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
+import { PrismaService } from '../../core/prisma/prisma.service.js';
+import type { AuthenticatedUserContext } from '../auth/auth.constants.js';
+import { calculateGrade } from '../dashboard/teacher/marks/utils/grading.util.js';
+import {
+  SyncAction,
+  type SyncMutationItemDto,
+  type SyncPushDto,
+} from './dto/sync-push.dto.js';
+
+export interface SyncMutationResult {
+  clientMutationId: string;
+  action: SyncAction;
+  status: 'APPLIED' | 'ALREADY_PROCESSED' | 'FAILED';
+  error?: string;
+}
+
+@Injectable()
+export class SyncService {
+  private readonly logger = new Logger(SyncService.name);
+
+  constructor(private readonly prisma: PrismaService) {}
+
+  /**
+   * Process a batch of offline mutations idempotently.
+   * Each mutation is wrapped in a transaction and checked against `sync_mutations`.
+   */
+  async pushMutations(user: AuthenticatedUserContext, dto: SyncPushDto) {
+    const results: SyncMutationResult[] = [];
+
+    for (const item of dto.mutations) {
+      try {
+        const status = await this.prisma.$transaction(async (tx) => {
+          const existing = await tx.syncMutation.findUnique({
+            where: { id: item.clientMutationId },
+          });
+
+          if (existing) {
+            return 'ALREADY_PROCESSED' as const;
+          }
+
+          await this.applyMutation(tx, user, item);
+
+          await tx.syncMutation.create({
+            data: {
+              id: item.clientMutationId,
+              userId: user.id,
+              action: item.action,
+            },
+          });
+
+          return 'APPLIED' as const;
+        });
+
+        results.push({
+          clientMutationId: item.clientMutationId,
+          action: item.action,
+          status,
+        });
+      } catch (err: any) {
+        this.logger.warn(
+          `Sync mutation failed [${item.clientMutationId}] (${item.action}): ${err.message}`,
+        );
+        results.push({
+          clientMutationId: item.clientMutationId,
+          action: item.action,
+          status: 'FAILED',
+          error: err.message || 'Unknown sync error',
+        });
+      }
+    }
+
+    return {
+      serverTime: new Date().toISOString(),
+      results,
+    };
+  }
+
+  private async applyMutation(
+    tx: Prisma.TransactionClient,
+    user: AuthenticatedUserContext,
+    item: SyncMutationItemDto,
+  ) {
+    switch (item.action) {
+      case SyncAction.MARK_ATTENDANCE:
+        return this.handleMarkAttendance(tx, user, item.payload);
+      case SyncAction.CREATE_EXAM:
+        return this.handleCreateExam(tx, user, item.payload);
+      case SyncAction.SAVE_MARKS:
+        return this.handleSaveMarks(tx, user, item.payload);
+      case SyncAction.PUBLISH_RESULT:
+        return this.handlePublishResult(tx, user, item.payload);
+      case SyncAction.UPDATE_STUDENT_PROFILE:
+        return this.handleUpdateStudentProfile(tx, user, item.payload);
+      default:
+        throw new BadRequestException(`Unsupported sync action: ${item.action}`);
+    }
+  }
+
+  private assertApprovedTeacher(user: AuthenticatedUserContext) {
+    if (user.role !== 'TEACHER' || !user.teacherProfile) {
+      throw new ForbiddenException('Only teachers can perform this action');
+    }
+    if (user.teacherProfile.approvalStatus !== 'APPROVED') {
+      throw new ForbiddenException('Teacher account is pending administrator approval');
+    }
+    if (!user.teacherProfile.departmentId || !user.teacherProfile.shift) {
+      throw new BadRequestException('Teacher profile is missing department or shift');
+    }
+    return user.teacherProfile;
+  }
+
+  private async handleMarkAttendance(
+    tx: Prisma.TransactionClient,
+    user: AuthenticatedUserContext,
+    payload: Record<string, any>,
+  ) {
+    const teacher = this.assertApprovedTeacher(user);
+    const { id, subjectId, date, type = 'THEORY', remarks, records } = payload;
+
+    if (!subjectId || !date || !Array.isArray(records)) {
+      throw new BadRequestException('subjectId, date, and records array are required');
+    }
+
+    const subject = await tx.subject.findUnique({ where: { id: subjectId } });
+    if (!subject || subject.deletedAt || subject.departmentId !== teacher.departmentId) {
+      throw new ForbiddenException('Subject not found or not in your department');
+    }
+
+    const parsedDate = new Date(date);
+    if (Number.isNaN(parsedDate.getTime())) {
+      throw new BadRequestException('Invalid attendance date');
+    }
+
+    const session = await tx.attendanceSession.upsert({
+      where: {
+        departmentId_subjectId_semester_shift_date_type: {
+          departmentId: teacher.departmentId!,
+          subjectId: subject.id,
+          semester: subject.semester,
+          shift: teacher.shift!,
+          date: parsedDate,
+          type,
+        },
+      },
+      create: {
+        ...(id ? { id } : {}),
+        instituteId: teacher.instituteId,
+        departmentId: teacher.departmentId!,
+        teacherId: teacher.id,
+        subjectId: subject.id,
+        semester: subject.semester,
+        shift: teacher.shift!,
+        type,
+        date: parsedDate,
+        remarks: remarks ?? null,
+        status: 'FINALIZED',
+      },
+      update: {
+        teacherId: teacher.id,
+        remarks: remarks ?? undefined,
+        deletedAt: null,
+      },
+    });
+
+    for (const rec of records) {
+      if (!rec?.studentId || !rec?.status) continue;
+      await tx.attendanceRecord.upsert({
+        where: {
+          sessionId_studentId: {
+            sessionId: session.id,
+            studentId: rec.studentId,
+          },
+        },
+        create: {
+          ...(rec.id ? { id: rec.id } : {}),
+          sessionId: session.id,
+          studentId: rec.studentId,
+          status: rec.status,
+          remarks: rec.remarks ?? null,
+        },
+        update: {
+          status: rec.status,
+          remarks: rec.remarks ?? null,
+          deletedAt: null,
+        },
+      });
+    }
+  }
+
+  private async handleCreateExam(
+    tx: Prisma.TransactionClient,
+    user: AuthenticatedUserContext,
+    payload: Record<string, any>,
+  ) {
+    const teacher = this.assertApprovedTeacher(user);
+    const {
+      id,
+      subjectId,
+      session,
+      name,
+      examType = 'MID_TERM',
+      totalMarks,
+      passMarks,
+      examDate,
+      remarks,
+    } = payload;
+
+    if (!subjectId || !session || !name || typeof totalMarks !== 'number') {
+      throw new BadRequestException('subjectId, session, name, and totalMarks are required');
+    }
+
+    const subject = await tx.subject.findUnique({ where: { id: subjectId } });
+    if (!subject || subject.deletedAt || subject.departmentId !== teacher.departmentId) {
+      throw new ForbiddenException('Subject not found or not in your department');
+    }
+
+    await tx.exam.upsert({
+      where: {
+        departmentId_subjectId_semester_shift_session_name: {
+          departmentId: teacher.departmentId!,
+          subjectId: subject.id,
+          semester: subject.semester,
+          shift: teacher.shift!,
+          session,
+          name,
+        },
+      },
+      create: {
+        ...(id ? { id } : {}),
+        instituteId: teacher.instituteId,
+        departmentId: teacher.departmentId!,
+        teacherId: teacher.id,
+        subjectId: subject.id,
+        semester: subject.semester,
+        shift: teacher.shift!,
+        session,
+        name,
+        examType,
+        totalMarks,
+        passMarks: passMarks ?? null,
+        examDate: examDate ? new Date(examDate) : null,
+        remarks: remarks ?? null,
+        status: 'DRAFT',
+      },
+      update: {
+        examType,
+        totalMarks,
+        passMarks: passMarks ?? null,
+        examDate: examDate ? new Date(examDate) : null,
+        remarks: remarks ?? null,
+        deletedAt: null,
+      },
+    });
+  }
+
+  private async handleSaveMarks(
+    tx: Prisma.TransactionClient,
+    user: AuthenticatedUserContext,
+    payload: Record<string, any>,
+  ) {
+    const teacher = this.assertApprovedTeacher(user);
+    const { examId, marks } = payload;
+
+    if (!examId || !Array.isArray(marks)) {
+      throw new BadRequestException('examId and marks array are required');
+    }
+
+    const exam = await tx.exam.findUnique({ where: { id: examId } });
+    if (!exam || exam.deletedAt) {
+      throw new NotFoundException('Exam not found');
+    }
+    if (exam.instituteId !== teacher.instituteId || exam.departmentId !== teacher.departmentId) {
+      throw new ForbiddenException('You are not authorized to enter marks for this exam');
+    }
+
+    for (const entry of marks) {
+      if (!entry?.studentId || typeof entry?.obtainedMarks !== 'number') continue;
+      const gradeResult = calculateGrade(
+        entry.obtainedMarks,
+        exam.totalMarks,
+        exam.passMarks,
+      );
+
+      await tx.studentMark.upsert({
+        where: {
+          examId_studentId: {
+            examId: exam.id,
+            studentId: entry.studentId,
+          },
+        },
+        create: {
+          ...(entry.id ? { id: entry.id } : {}),
+          examId: exam.id,
+          studentId: entry.studentId,
+          obtainedMarks: entry.obtainedMarks,
+          totalMarks: exam.totalMarks,
+          percentage: gradeResult.percentage,
+          grade: gradeResult.grade,
+          gradePoint: gradeResult.gradePoint,
+          remarks: entry.remarks ?? null,
+          status: exam.status,
+        },
+        update: {
+          obtainedMarks: entry.obtainedMarks,
+          totalMarks: exam.totalMarks,
+          percentage: gradeResult.percentage,
+          grade: gradeResult.grade,
+          gradePoint: gradeResult.gradePoint,
+          remarks: entry.remarks ?? null,
+          deletedAt: null,
+        },
+      });
+    }
+  }
+
+  private async handlePublishResult(
+    tx: Prisma.TransactionClient,
+    user: AuthenticatedUserContext,
+    payload: Record<string, any>,
+  ) {
+    const teacher = this.assertApprovedTeacher(user);
+    const { examId } = payload;
+
+    if (!examId) {
+      throw new BadRequestException('examId is required');
+    }
+
+    const exam = await tx.exam.findUnique({ where: { id: examId } });
+    if (!exam || exam.deletedAt) {
+      throw new NotFoundException('Exam not found');
+    }
+    if (exam.instituteId !== teacher.instituteId || exam.departmentId !== teacher.departmentId) {
+      throw new ForbiddenException('You are not authorized to publish this exam');
+    }
+
+    const now = new Date();
+    await tx.exam.update({
+      where: { id: exam.id },
+      data: {
+        status: 'PUBLISHED',
+        publishedAt: exam.publishedAt ?? now,
+      },
+    });
+
+    await tx.studentMark.updateMany({
+      where: { examId: exam.id, deletedAt: null },
+      data: { status: 'PUBLISHED' },
+    });
+  }
+
+  private async handleUpdateStudentProfile(
+    tx: Prisma.TransactionClient,
+    user: AuthenticatedUserContext,
+    payload: Record<string, any>,
+  ) {
+    if (user.role !== 'STUDENT' || !user.studentProfile) {
+      throw new ForbiddenException('Only students can update their student profile');
+    }
+
+    const allowedData: Prisma.StudentProfileUpdateInput = {};
+    if (payload.bloodGroup !== undefined) allowedData.bloodGroup = payload.bloodGroup;
+    if (payload.guardianName !== undefined) allowedData.guardianName = payload.guardianName;
+    if (payload.guardianPhone !== undefined) allowedData.guardianPhone = payload.guardianPhone;
+    if (payload.address !== undefined) allowedData.address = payload.address;
+    if (payload.gender !== undefined) allowedData.gender = payload.gender;
+
+    await tx.studentProfile.update({
+      where: { id: user.studentProfile.id },
+      data: allowedData,
+    });
+  }
+
+  /**
+   * Delta Pull: returns all records updated (or soft-deleted) after `since`,
+   * strictly scoped to the authenticated user's role and institute.
+   */
+  async pullChanges(user: AuthenticatedUserContext, since?: string) {
+    const sinceDate = since ? new Date(since) : new Date(0);
+    if (Number.isNaN(sinceDate.getTime())) {
+      throw new BadRequestException('Invalid since timestamp');
+    }
+
+    const serverTime = new Date().toISOString();
+
+    if (user.role === 'TEACHER' && user.teacherProfile) {
+      const profile = user.teacherProfile;
+      if (!profile.departmentId || !profile.shift) {
+        return {
+          serverTime,
+          since: sinceDate.toISOString(),
+          changes: {
+            subjects: [],
+            students: [],
+            attendanceSessions: [],
+            attendanceRecords: [],
+            exams: [],
+            studentMarks: [],
+          },
+        };
+      }
+
+      const [subjects, students, attendanceSessions, attendanceRecords, exams, studentMarks] =
+        await Promise.all([
+          this.prisma.subject.findMany({
+            where: { departmentId: profile.departmentId, updatedAt: { gt: sinceDate } },
+          }),
+          this.prisma.studentProfile.findMany({
+            where: {
+              instituteId: profile.instituteId,
+              departmentId: profile.departmentId,
+              shift: profile.shift,
+              updatedAt: { gt: sinceDate },
+            },
+            include: {
+              user: { select: { id: true, name: true, email: true, phone: true, avatarUrl: true, status: true } },
+            },
+          }),
+          this.prisma.attendanceSession.findMany({
+            where: {
+              instituteId: profile.instituteId,
+              departmentId: profile.departmentId,
+              shift: profile.shift,
+              updatedAt: { gt: sinceDate },
+            },
+          }),
+          this.prisma.attendanceRecord.findMany({
+            where: {
+              updatedAt: { gt: sinceDate },
+              session: {
+                instituteId: profile.instituteId,
+                departmentId: profile.departmentId,
+                shift: profile.shift,
+              },
+            },
+          }),
+          this.prisma.exam.findMany({
+            where: {
+              instituteId: profile.instituteId,
+              departmentId: profile.departmentId,
+              shift: profile.shift,
+              updatedAt: { gt: sinceDate },
+            },
+          }),
+          this.prisma.studentMark.findMany({
+            where: {
+              updatedAt: { gt: sinceDate },
+              exam: {
+                instituteId: profile.instituteId,
+                departmentId: profile.departmentId,
+                shift: profile.shift,
+              },
+            },
+          }),
+        ]);
+
+      return {
+        serverTime,
+        since: sinceDate.toISOString(),
+        changes: {
+          subjects,
+          students,
+          attendanceSessions,
+          attendanceRecords,
+          exams,
+          studentMarks,
+        },
+      };
+    }
+
+    if (user.role === 'STUDENT' && user.studentProfile) {
+      const profile = user.studentProfile;
+
+      const [subjects, students, attendanceSessions, attendanceRecords, exams, studentMarks] =
+        await Promise.all([
+          profile.departmentId
+            ? this.prisma.subject.findMany({
+                where: { departmentId: profile.departmentId, updatedAt: { gt: sinceDate } },
+              })
+            : Promise.resolve([]),
+          this.prisma.studentProfile.findMany({
+            where: { id: profile.id, updatedAt: { gt: sinceDate } },
+            include: {
+              user: { select: { id: true, name: true, email: true, phone: true, avatarUrl: true, status: true } },
+            },
+          }),
+          profile.departmentId && profile.shift
+            ? this.prisma.attendanceSession.findMany({
+                where: {
+                  instituteId: profile.instituteId,
+                  departmentId: profile.departmentId,
+                  shift: profile.shift,
+                  updatedAt: { gt: sinceDate },
+                },
+              })
+            : Promise.resolve([]),
+          this.prisma.attendanceRecord.findMany({
+            where: { studentId: profile.id, updatedAt: { gt: sinceDate } },
+          }),
+          profile.departmentId && profile.shift
+            ? this.prisma.exam.findMany({
+                where: {
+                  instituteId: profile.instituteId,
+                  departmentId: profile.departmentId,
+                  shift: profile.shift,
+                  status: 'PUBLISHED',
+                  updatedAt: { gt: sinceDate },
+                },
+              })
+            : Promise.resolve([]),
+          this.prisma.studentMark.findMany({
+            where: {
+              studentId: profile.id,
+              status: 'PUBLISHED',
+              updatedAt: { gt: sinceDate },
+            },
+          }),
+        ]);
+
+      return {
+        serverTime,
+        since: sinceDate.toISOString(),
+        changes: {
+          subjects,
+          students,
+          attendanceSessions,
+          attendanceRecords,
+          exams,
+          studentMarks,
+        },
+      };
+    }
+
+    return {
+      serverTime,
+      since: sinceDate.toISOString(),
+      changes: {
+        subjects: [],
+        students: [],
+        attendanceSessions: [],
+        attendanceRecords: [],
+        exams: [],
+        studentMarks: [],
+      },
+    };
+  }
+}
