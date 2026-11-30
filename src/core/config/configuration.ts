@@ -31,8 +31,9 @@ export default () => ({
   },
   email: {
     brevoApiKey: process.env.BREVO_API_KEY || '',
-    from: process.env.EMAIL_FROM || 'no-reply@edunova.ac.bd',
-    fromName: process.env.EMAIL_FROM_NAME || 'Edunova Institute Management System',
+    from: process.env.EMAIL_FROM || 'bdedunova@gmail.com',
+    fromName: process.env.EMAIL_FROM_NAME || 'bdEdunova',
+    logoUrl: process.env.EMAIL_LOGO_URL || '',
   },
   throttle: {
     ttlSeconds: parseInt(process.env.THROTTLE_TTL_SECONDS || '60', 10),

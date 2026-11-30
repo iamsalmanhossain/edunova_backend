@@ -96,11 +96,15 @@ export class EnvironmentVariables {
 
   @IsString()
   @IsOptional()
-  EMAIL_FROM: string = 'no-reply@edunova.ac.bd';
+  EMAIL_FROM: string = 'bdedunova@gmail.com';
 
   @IsString()
   @IsOptional()
-  EMAIL_FROM_NAME: string = 'Edunova Institute Management System';
+  EMAIL_FROM_NAME: string = 'bdEdunova';
+
+  @IsString()
+  @IsOptional()
+  EMAIL_LOGO_URL?: string;
 
   @IsString()
   @IsOptional()
