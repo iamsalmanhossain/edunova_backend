@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Delete,
+  Get,
   HttpCode,
   HttpStatus,
   Param,
@@ -21,6 +22,12 @@ import { UpdateProbidhanDto } from './dto/update-probidhan.dto.js';
 @Controller(['dashboard/admin/probidhan', 'admin/probidhan'])
 export class AdminProbidhanController {
   constructor(private readonly probidhanService: ProbidhanService) {}
+
+  @Can(AdminPolicy, 'manageUsers')
+  @Get()
+  async findAllForAdmin() {
+    return this.probidhanService.findAllForAdmin();
+  }
 
   @Can(AdminPolicy, 'manageUsers')
   @Post()
