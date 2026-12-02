@@ -1,9 +1,15 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../core/prisma/prisma.service.js';
 import { AuditService } from '../../core/audit/audit.service.js';
 import type { AuthenticatedUserContext } from '../auth/auth.constants.js';
 import { CreateProbidhanDto } from './dto/create-probidhan.dto.js';
+import { UpdateProbidhanDto } from './dto/update-probidhan.dto.js';
+import { CalculateCgpaDto } from './dto/calculate-cgpa.dto.js';
 import { CgpaCalculatorService } from './cgpa-calculator.service.js';
 
 @Injectable()
@@ -14,6 +20,9 @@ export class ProbidhanService {
     private readonly cgpaCalculator: CgpaCalculatorService,
   ) {}
 
+  /**
+   * Admin: Create a new Probidhan regulation
+   */
   async create(
     dto: CreateProbidhanDto,
     admin: AuthenticatedUserContext,
@@ -21,10 +30,14 @@ export class ProbidhanService {
     userAgent?: string,
   ) {
     const trimmedName = dto.name.trim();
-    const existing = await this.prisma.probidhan.findUnique({ where: { name: trimmedName } });
+    const existing = await this.prisma.probidhan.findUnique({
+      where: { name: trimmedName },
+    });
+
     if (existing && !existing.deletedAt) {
       throw new ConflictException(`Probidhan "${trimmedName}" already exists`);
     }
+
     const probidhan = existing
       ? await this.prisma.probidhan.update({
           where: { id: existing.id },
@@ -53,6 +66,107 @@ export class ProbidhanService {
       userAgent,
     });
 
-    return { message: 'Probidhan created successfully', probidhan };
+    return {
+      message: 'Probidhan created successfully',
+      probidhan,
+    };
   }
+
+  /**
+   * Admin: Update a Probidhan and auto-increment version
+   */
+  async update(
+    id: string,
+    dto: UpdateProbidhanDto,
+    admin: AuthenticatedUserContext,
+    ipAddress?: string,
+    userAgent?: string,
+  ) {
+    const existing = await this.prisma.probidhan.findFirst({
+      where: { id, deletedAt: null },
+    });
+
+    if (!existing) {
+      throw new NotFoundException('Probidhan not found');
+    }
+
+    if (dto.name && dto.name.trim() !== existing.name) {
+      const duplicate = await this.prisma.probidhan.findUnique({
+        where: { name: dto.name.trim() },
+      });
+      if (duplicate && duplicate.id !== id) {
+        throw new ConflictException(`Probidhan "${dto.name.trim()}" already exists`);
+      }
+    }
+
+    const updated = await this.prisma.probidhan.update({
+      where: { id },
+      data: {
+        ...(dto.name !== undefined && { name: dto.name.trim() }),
+        ...(dto.isActive !== undefined && { isActive: dto.isActive }),
+        ...(dto.semesterWeights !== undefined && {
+          semesterWeights: dto.semesterWeights as Prisma.InputJsonValue,
+        }),
+        version: { increment: 1 },
+      },
+    });
+
+    await this.auditService.logEvent({
+      actorId: admin.id,
+      action: 'PROBIDHAN_UPDATED',
+      entityType: 'Probidhan',
+      entityId: updated.id,
+      metadata: { name: updated.name, version: updated.version },
+      ipAddress,
+      userAgent,
+    });
+
+    return {
+      message: 'Probidhan updated successfully',
+      probidhan: updated,
+    };
+  }
+
+  /**
+   * Admin: Soft delete and deactivate a Probidhan
+   */
+  async remove(
+    id: string,
+    admin: AuthenticatedUserContext,
+    ipAddress?: string,
+    userAgent?: string,
+  ) {
+    const existing = await this.prisma.probidhan.findFirst({
+      where: { id, deletedAt: null },
+    });
+
+    if (!existing) {
+      throw new NotFoundException('Probidhan not found');
+    }
+
+    const deactivated = await this.prisma.probidhan.update({
+      where: { id },
+      data: {
+        isActive: false,
+        deletedAt: new Date(),
+        version: { increment: 1 },
+      },
+    });
+
+    await this.auditService.logEvent({
+      actorId: admin.id,
+      action: 'PROBIDHAN_DEACTIVATED',
+      entityType: 'Probidhan',
+      entityId: deactivated.id,
+      metadata: { name: deactivated.name, version: deactivated.version },
+      ipAddress,
+      userAgent,
+    });
+
+    return {
+      message: 'Probidhan deactivated successfully',
+      probidhan: deactivated,
+    };
+  }
+
 }
