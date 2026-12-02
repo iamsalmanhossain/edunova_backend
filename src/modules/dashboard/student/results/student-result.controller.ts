@@ -1,4 +1,17 @@
-import { Controller, Get, Param, Query, Res, HttpCode, HttpStatus } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+  Query,
+  Res,
+} from '@nestjs/common';
 import type { Response } from 'express';
 import { CurrentUser } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
@@ -6,6 +19,9 @@ import type { AuthenticatedUserContext } from '../../../auth/auth.constants.js';
 import { StudentPolicy } from '../../../authorization/policies/student.policy.js';
 import { StudentResultService } from './student-result.service.js';
 import { QueryStudentResultsDto } from './dto/query-student-results.dto.js';
+import { UpsertStudentResultDto } from './dto/upsert-student-result.dto.js';
+import { QueryStudentPerformanceDto } from './dto/query-student-performance.dto.js';
+import { SelectStudentProbidhanDto } from './dto/select-student-probidhan.dto.js';
 
 @Controller(['dashboard/student/results', 'student/results'])
 export class StudentResultController {
@@ -22,6 +38,20 @@ export class StudentResultController {
   ) {
     return this.studentResultService.getMyResults(user.id, query);
   }
+
+  /**
+   * 1b. Submit or Update Semester GPA (Upsert)
+   */
+  @Can(StudentPolicy, 'updateProfile')
+  @Post()
+  @HttpCode(HttpStatus.OK)
+  async upsertSemesterResult(
+    @CurrentUser() user: AuthenticatedUserContext,
+    @Body() dto: UpsertStudentResultDto,
+  ) {
+    return this.studentResultService.upsertSemesterResult(user.id, dto);
+  }
+
 
   /**
    * 2. View Individual Result Details
