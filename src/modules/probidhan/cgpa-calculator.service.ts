@@ -88,6 +88,12 @@ export class CgpaCalculatorService {
     // Deduplicate by semester (latest wins if called with raw array) and sort ascending
     const bySemester = new Map<number, SemesterResultInput>();
     for (const entry of entries) {
+      if (!Number.isInteger(entry.semester) || entry.semester < 1 || entry.semester > 8) {
+        throw new BadRequestException('Semester must be an integer between 1 and 8');
+      }
+      if (!Number.isFinite(entry.gpa) || entry.gpa < 0 || entry.gpa > 4) {
+        throw new BadRequestException('GPA must be a number between 0.00 and 4.00');
+      }
       bySemester.set(entry.semester, {
         semester: entry.semester,
         gpa: entry.gpa,

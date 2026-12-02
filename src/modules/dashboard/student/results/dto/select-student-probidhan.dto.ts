@@ -1,6 +1,9 @@
 import { Type } from 'class-transformer';
 import { IsNumber, IsOptional, IsUUID, Max, Min } from 'class-validator';
 
+/**
+ * DTO for selecting or switching a student's active Probidhan regulation.
+ */
 export class SelectStudentProbidhanDto {
   @IsUUID()
   probidhanId!: string;

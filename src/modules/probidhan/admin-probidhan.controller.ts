@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Delete,
+  Get,
   HttpCode,
   HttpStatus,
   Param,
@@ -18,9 +19,18 @@ import { ProbidhanService } from './probidhan.service.js';
 import { CreateProbidhanDto } from './dto/create-probidhan.dto.js';
 import { UpdateProbidhanDto } from './dto/update-probidhan.dto.js';
 
+/**
+ * Admin endpoints for managing Probidhan regulations and semester weightages.
+ */
 @Controller(['dashboard/admin/probidhan', 'admin/probidhan'])
 export class AdminProbidhanController {
   constructor(private readonly probidhanService: ProbidhanService) {}
+
+  @Can(AdminPolicy, 'manageUsers')
+  @Get()
+  async findAllForAdmin() {
+    return this.probidhanService.findAllForAdmin();
+  }
 
   @Can(AdminPolicy, 'manageUsers')
   @Post()

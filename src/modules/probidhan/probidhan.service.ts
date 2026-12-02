@@ -170,6 +170,20 @@ export class ProbidhanService {
   }
 
   /**
+   * Admin: List all Probidhans (including inactive/soft-deleted)
+   */
+  async findAllForAdmin() {
+    const probidhans = await this.prisma.probidhan.findMany({
+      orderBy: [{ isActive: 'desc' }, { name: 'asc' }],
+    });
+
+    return {
+      message: 'All Probidhans retrieved successfully',
+      probidhans,
+    };
+  }
+
+  /**
    * Public: Fetch all active Probidhans for offline caching & selection
    */
   async findAllActive() {

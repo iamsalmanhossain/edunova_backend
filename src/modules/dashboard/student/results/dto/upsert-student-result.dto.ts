@@ -9,6 +9,9 @@ import {
   Min,
 } from 'class-validator';
 
+/**
+ * DTO for submitting or updating a student's semester GPA under a selected Probidhan.
+ */
 export class UpsertStudentResultDto {
   @IsUUID()
   departmentId!: string;
