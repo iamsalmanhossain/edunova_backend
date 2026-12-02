@@ -77,6 +77,18 @@ export class StudentResultController {
     return this.studentResultService.getPerformance(user.id, query);
   }
 
+  /**
+   * 1d. Delete/Reset a Specific Semester's GPA Entry
+   */
+  @Can(StudentPolicy, 'updateProfile')
+  @Delete(':semester')
+  @HttpCode(HttpStatus.OK)
+  async deleteSemesterResult(
+    @CurrentUser() user: AuthenticatedUserContext,
+    @Param('semester', ParseIntPipe) semester: number,
+  ) {
+    return this.studentResultService.deleteSemesterResult(user.id, semester);
+  }
 
   /**
    * 2. View Individual Result Details
