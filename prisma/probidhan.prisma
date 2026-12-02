@@ -8,32 +8,8 @@ model Probidhan {
   createdAt       DateTime  @default(now()) @map("created_at")
   updatedAt       DateTime  @updatedAt @map("updated_at")
 
-  studentResults StudentResult[]
-
   @@index([isActive])
   @@index([deletedAt])
   @@index([updatedAt])
   @@map("probidhans")
-}
-
-model StudentResult {
-  id           String   @id @default(uuid()) @db.Uuid
-  studentId    String   @map("student_id") @db.Uuid
-  departmentId String   @map("department_id") @db.Uuid
-  probidhanId  String   @map("probidhan_id") @db.Uuid
-  semester     Int
-  gpa          Float
-  isReferred   Boolean  @default(false) @map("is_referred")
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
-
-  student    StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  department Department     @relation(fields: [departmentId], references: [id], onDelete: Restrict)
-  probidhan  Probidhan      @relation(fields: [probidhanId], references: [id], onDelete: Restrict)
-
-  @@unique([studentId, semester])
-  @@index([studentId])
-  @@index([departmentId])
-  @@index([probidhanId])
-  @@map("student_results")
 }
