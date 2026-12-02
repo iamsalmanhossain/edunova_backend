@@ -52,6 +52,19 @@ export class StudentResultController {
     return this.studentResultService.upsertSemesterResult(user.id, dto);
   }
 
+  /**
+   * 1b-2. Select or Switch Student's Active Probidhan
+   */
+  @Can(StudentPolicy, 'updateProfile')
+  @Patch('probidhan')
+  @HttpCode(HttpStatus.OK)
+  async selectProbidhan(
+    @CurrentUser() user: AuthenticatedUserContext,
+    @Body() dto: SelectStudentProbidhanDto,
+  ) {
+    return this.studentResultService.selectProbidhan(user.id, dto);
+  }
+
 
   /**
    * 2. View Individual Result Details
