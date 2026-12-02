@@ -65,6 +65,18 @@ export class StudentResultController {
     return this.studentResultService.selectProbidhan(user.id, dto);
   }
 
+  /**
+   * 1c. Fetch All Saved Semester GPAs + Actual/Projected CGPA & Performance Analytics
+   */
+  @Can(StudentPolicy, 'readProfile')
+  @Get('performance')
+  async getPerformance(
+    @CurrentUser() user: AuthenticatedUserContext,
+    @Query() query: QueryStudentPerformanceDto,
+  ) {
+    return this.studentResultService.getPerformance(user.id, query);
+  }
+
 
   /**
    * 2. View Individual Result Details
