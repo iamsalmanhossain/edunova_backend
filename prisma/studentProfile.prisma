@@ -24,6 +24,7 @@ model StudentProfile {
   department        Department?        @relation(fields: [departmentId], references: [id], onDelete: Restrict)
   attendanceRecords AttendanceRecord[]
   marks             StudentMark[]
+  semesterResults   StudentResult[]
 
   @@unique([instituteId, departmentId, shift, rollNo])
   @@index([instituteId, departmentId, semester, shift])
