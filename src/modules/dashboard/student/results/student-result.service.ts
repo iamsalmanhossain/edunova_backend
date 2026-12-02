@@ -423,4 +423,112 @@ export class StudentResultService {
     };
   }
 
+  /**
+   * 5. Fetch All Saved Semester GPAs + Actual/Projected CGPA & Performance Analytics
+   */
+  async getPerformance(studentUserId: string, query: QueryStudentPerformanceDto) {
+    const student = await this.getAuthorizedStudent(studentUserId);
+
+    const results = await this.prisma.studentResult.findMany({
+      where: { studentId: student.id },
+      include: {
+        department: { select: { id: true, name: true, code: true } },
+        probidhan: {
+          select: {
+            id: true,
+            name: true,
+            version: true,
+            semesterWeights: true,
+          },
+        },
+      },
+      orderBy: { semester: 'asc' },
+    });
+
+    let activeProbidhan: {
+      id: string;
+      name: string;
+      version: number;
+      semesterWeights: unknown;
+    } | null = null;
+
+    if (query.probidhanId) {
+      activeProbidhan = await this.prisma.probidhan.findFirst({
+        where: { id: query.probidhanId, isActive: true, deletedAt: null },
+        select: { id: true, name: true, version: true, semesterWeights: true },
+      });
+      if (!activeProbidhan) {
+        throw new NotFoundException('Active Probidhan not found');
+      }
+    } else if (student.probidhan && student.probidhan.isActive && !student.probidhan.deletedAt) {
+      activeProbidhan = {
+        id: student.probidhan.id,
+        name: student.probidhan.name,
+        version: student.probidhan.version,
+        semesterWeights: student.probidhan.semesterWeights,
+      };
+    } else if (results.length > 0) {
+      activeProbidhan = results[results.length - 1].probidhan;
+    } else {
+      activeProbidhan = await this.prisma.probidhan.findFirst({
+        where: { isActive: true, deletedAt: null },
+        orderBy: { name: 'desc' },
+        select: { id: true, name: true, version: true, semesterWeights: true },
+      });
+    }
+
+    const calculation = activeProbidhan
+      ? this.cgpaCalculator.calculate(
+          results.map((r) => ({
+            semester: r.semester,
+            gpa: r.gpa,
+            isReferred: r.isReferred,
+          })),
+          activeProbidhan.semesterWeights,
+          query.simulated8thGpa,
+        )
+      : null;
+
+    return {
+      message: 'Student performance retrieved successfully',
+      student: {
+        id: student.id,
+        name: student.user.name,
+        rollNo: student.rollNo,
+        registrationNo: student.registrationNo,
+        department: student.department?.name ?? null,
+        semester: student.semester,
+      },
+      probidhan: activeProbidhan
+        ? {
+            id: activeProbidhan.id,
+            name: activeProbidhan.name,
+            version: activeProbidhan.version,
+          }
+        : null,
+      results,
+      ...(calculation ?? {
+        actualCgpa: 0,
+        projectedCgpa: 0,
+        projected8thGpaUsed: query.simulated8thGpa ?? 4.0,
+        is8thSemesterSimulated: true,
+        totalSubmittedWeight: 0,
+        totalProjectedWeight: 0,
+        breakdown: [],
+        analytics: {
+          totalCompletedSemesters: 0,
+          trend: 'stable',
+          gpaChangeFromPrevious: null,
+          highestSemester: null,
+          lowestSemester: null,
+          referredSummary: {
+            hasReferred: false,
+            totalReferred: 0,
+            referredSemesters: [],
+          },
+        },
+      }),
+    };
+  }
+
 }
