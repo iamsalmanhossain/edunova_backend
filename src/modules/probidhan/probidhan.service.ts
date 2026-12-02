@@ -169,4 +169,108 @@ export class ProbidhanService {
     };
   }
 
+  /**
+   * Public: Fetch all active Probidhans for offline caching & selection
+   */
+  async findAllActive() {
+    const probidhans = await this.prisma.probidhan.findMany({
+      where: {
+        isActive: true,
+        deletedAt: null,
+      },
+      select: {
+        id: true,
+        name: true,
+        isActive: true,
+        version: true,
+        semesterWeights: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+      orderBy: { name: 'asc' },
+    });
+
+    return {
+      message: 'Active Probidhans retrieved successfully',
+      probidhans,
+    };
+  }
+
+  /**
+   * Public: Lightweight offline sync check
+   */
+  async syncByVersion(clientVersion = 0) {
+    const updatedProbidhans = await this.prisma.probidhan.findMany({
+      where: {
+        isActive: true,
+        deletedAt: null,
+        version: { gt: clientVersion },
+      },
+      select: {
+        id: true,
+        name: true,
+        isActive: true,
+        version: true,
+        semesterWeights: true,
+        updatedAt: true,
+      },
+      orderBy: { version: 'asc' },
+    });
+
+    if (updatedProbidhans.length === 0) {
+      return {
+        upToDate: true,
+      };
+    }
+
+    const latestVersion = updatedProbidhans.reduce(
+      (max, item) => (item.version > max ? item.version : max),
+      clientVersion,
+    );
+
+    return {
+      upToDate: false,
+      latestVersion,
+      probidhans: updatedProbidhans,
+    };
+  }
+
+  /**
+   * Public: Stateless standalone CGPA calculator
+   */
+  async calculateStatelessCgpa(dto: CalculateCgpaDto) {
+    const probidhan = await this.prisma.probidhan.findFirst({
+      where: {
+        id: dto.probidhanId,
+        isActive: true,
+        deletedAt: null,
+      },
+      select: {
+        id: true,
+        name: true,
+        version: true,
+        semesterWeights: true,
+      },
+    });
+
+    if (!probidhan) {
+      throw new NotFoundException('Active Probidhan not found');
+    }
+
+    const calculation = this.cgpaCalculator.calculate(
+      dto.semesters,
+      probidhan.semesterWeights,
+      dto.simulated8thGpa,
+    );
+
+    return {
+      message: 'CGPA calculated successfully',
+      probidhan: {
+        id: probidhan.id,
+        name: probidhan.name,
+        version: probidhan.version,
+      },
+      ...calculation,
+    };
+  }
 }
