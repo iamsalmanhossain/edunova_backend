@@ -531,4 +531,41 @@ export class StudentResultService {
     };
   }
 
+  /**
+   * 6. Delete/Reset a Specific Semester's GPA Entry
+   */
+  async deleteSemesterResult(studentUserId: string, semester: number) {
+    if (!Number.isInteger(semester) || semester < 1 || semester > 8) {
+      throw new BadRequestException('Semester must be an integer between 1 and 8');
+    }
+
+    const student = await this.getAuthorizedStudent(studentUserId);
+
+    const existing = await this.prisma.studentResult.findUnique({
+      where: {
+        studentId_semester: {
+          studentId: student.id,
+          semester,
+        },
+      },
+    });
+
+    if (!existing) {
+      throw new NotFoundException(`No result found for semester ${semester}`);
+    }
+
+    await this.prisma.studentResult.delete({
+      where: {
+        studentId_semester: {
+          studentId: student.id,
+          semester,
+        },
+      },
+    });
+
+    return {
+      message: `Semester ${semester} GPA removed successfully`,
+      semester,
+    };
+  }
 }
