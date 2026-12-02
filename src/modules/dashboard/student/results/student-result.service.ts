@@ -1,15 +1,23 @@
 import {
+  BadRequestException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { ResultPublicationStatus } from '@prisma/client';
 import { PrismaService } from '../../../../core/prisma/prisma.service.js';
+import { CgpaCalculatorService } from '../../../probidhan/cgpa-calculator.service.js';
 import { QueryStudentResultsDto } from './dto/query-student-results.dto.js';
+import { UpsertStudentResultDto } from './dto/upsert-student-result.dto.js';
+import { QueryStudentPerformanceDto } from './dto/query-student-performance.dto.js';
+import { SelectStudentProbidhanDto } from './dto/select-student-probidhan.dto.js';
 import { generateStudentResultPdf } from '../../teacher/marks/utils/pdf-generator.util.js';
 
 @Injectable()
 export class StudentResultService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly cgpaCalculator: CgpaCalculatorService,
+  ) {}
 
   /**
    * Derive verified student profile from authenticated user session
@@ -21,6 +29,16 @@ export class StudentResultService {
         user: { select: { id: true, name: true, email: true } },
         institute: { select: { id: true, name: true, address: true } },
         department: { select: { id: true, name: true, code: true } },
+        probidhan: {
+          select: {
+            id: true,
+            name: true,
+            version: true,
+            isActive: true,
+            deletedAt: true,
+            semesterWeights: true,
+          },
+        },
       },
     });
 
@@ -262,4 +280,5 @@ export class StudentResultService {
 
     return { buffer, fileName };
   }
+
 }
