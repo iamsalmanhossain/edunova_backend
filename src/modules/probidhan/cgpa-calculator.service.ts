@@ -40,3 +40,28 @@ export interface CgpaCalculationResult {
   breakdown: SemesterWeightBreakdown[];
   analytics: PerformanceAnalytics;
 }
+
+@Injectable()
+export class CgpaCalculatorService {
+  private static readonly DEFAULT_8TH_SEMESTER_GPA = 4.0;
+
+  private round2(value: number): number {
+    return Math.round(value * 100) / 100;
+  }
+
+  normalizeWeights(rawWeights: unknown): Record<number, number> {
+    if (!rawWeights || typeof rawWeights !== 'object' || Array.isArray(rawWeights)) {
+      throw new BadRequestException('Invalid Probidhan semester weights configuration');
+    }
+    const record = rawWeights as Record<string, unknown>;
+    const normalized: Record<number, number> = {};
+    for (let sem = 1; sem <= 8; sem++) {
+      const val = record[String(sem)];
+      if (typeof val !== 'number' || !Number.isFinite(val)) {
+        throw new BadRequestException(`Missing or invalid weight for semester ${sem}`);
+      }
+      normalized[sem] = val;
+    }
+    return normalized;
+  }
+}
