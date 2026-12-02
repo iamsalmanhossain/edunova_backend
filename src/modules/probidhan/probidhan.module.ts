@@ -1,3 +1,6 @@
+/**
+ * Dynamic Probidhan (Regulation) & CGPA Calculation Module
+ */
 import { Module } from '@nestjs/common';
 import { CgpaCalculatorService } from './cgpa-calculator.service.js';
 import { ProbidhanService } from './probidhan.service.js';
