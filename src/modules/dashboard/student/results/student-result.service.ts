@@ -377,4 +377,50 @@ export class StudentResultService {
     };
   }
 
+  /**
+   * 4b. Select / Switch Student's Active Probidhan & Recalculate CGPA
+   */
+  async selectProbidhan(studentUserId: string, dto: SelectStudentProbidhanDto) {
+    const student = await this.getAuthorizedStudent(studentUserId);
+
+    const probidhan = await this.prisma.probidhan.findFirst({
+      where: { id: dto.probidhanId, isActive: true, deletedAt: null },
+      select: { id: true, name: true, version: true, semesterWeights: true },
+    });
+
+    if (!probidhan) {
+      throw new NotFoundException('Active Probidhan not found');
+    }
+
+    await this.prisma.studentProfile.update({
+      where: { id: student.id },
+      data: { probidhanId: probidhan.id },
+    });
+
+    const results = await this.prisma.studentResult.findMany({
+      where: { studentId: student.id },
+      orderBy: { semester: 'asc' },
+    });
+
+    const calculation = this.cgpaCalculator.calculate(
+      results.map((r) => ({
+        semester: r.semester,
+        gpa: r.gpa,
+        isReferred: r.isReferred,
+      })),
+      probidhan.semesterWeights,
+      dto.simulated8thGpa,
+    );
+
+    return {
+      message: `Probidhan "${probidhan.name}" selected successfully`,
+      probidhan: {
+        id: probidhan.id,
+        name: probidhan.name,
+        version: probidhan.version,
+      },
+      ...calculation,
+    };
+  }
+
 }
