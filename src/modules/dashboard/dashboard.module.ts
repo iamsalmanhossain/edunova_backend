@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module.js';
 import { UserModule } from '../user/user.module.js';
+import { ProbidhanModule } from '../probidhan/probidhan.module.js';
 
 import { StudentDashboardController } from './student/overview/student-dashboard.controller.js';
 import { StudentDashboardService } from './student/overview/student-dashboard.service.js';
@@ -42,7 +43,7 @@ import { NotificationController } from './notification/notification.controller.j
 import { NotificationService } from './notification/notification.service.js';
 
 @Module({
-  imports: [AuthModule, UserModule],
+  imports: [AuthModule, UserModule, ProbidhanModule],
   controllers: [
     StudentDashboardController,
     TeacherDashboardController,

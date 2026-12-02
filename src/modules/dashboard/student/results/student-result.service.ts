@@ -1,15 +1,23 @@
 import {
+  BadRequestException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { ResultPublicationStatus } from '@prisma/client';
 import { PrismaService } from '../../../../core/prisma/prisma.service.js';
+import { CgpaCalculatorService } from '../../../probidhan/cgpa-calculator.service.js';
 import { QueryStudentResultsDto } from './dto/query-student-results.dto.js';
+import { UpsertStudentResultDto } from './dto/upsert-student-result.dto.js';
+import { QueryStudentPerformanceDto } from './dto/query-student-performance.dto.js';
+import { SelectStudentProbidhanDto } from './dto/select-student-probidhan.dto.js';
 import { generateStudentResultPdf } from '../../teacher/marks/utils/pdf-generator.util.js';
 
 @Injectable()
 export class StudentResultService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly cgpaCalculator: CgpaCalculatorService,
+  ) {}
 
   /**
    * Derive verified student profile from authenticated user session
@@ -21,6 +29,16 @@ export class StudentResultService {
         user: { select: { id: true, name: true, email: true } },
         institute: { select: { id: true, name: true, address: true } },
         department: { select: { id: true, name: true, code: true } },
+        probidhan: {
+          select: {
+            id: true,
+            name: true,
+            version: true,
+            isActive: true,
+            deletedAt: true,
+            semesterWeights: true,
+          },
+        },
       },
     });
 
@@ -261,5 +279,293 @@ export class StudentResultService {
     const fileName = `${cleanSubjectName}_${cleanExamName}_Transcript.pdf`;
 
     return { buffer, fileName };
+  }
+
+  /**
+   * 4. Upsert Semester GPA & Return Recalculated CGPA + Performance Analytics
+   */
+  async upsertSemesterResult(studentUserId: string, dto: UpsertStudentResultDto) {
+    const student = await this.getAuthorizedStudent(studentUserId);
+
+    const targetProbidhanId = dto.probidhanId ?? student.probidhanId;
+    if (!targetProbidhanId) {
+      throw new BadRequestException(
+        'Please provide a probidhanId or select your Probidhan first',
+      );
+    }
+
+    const [department, probidhan] = await Promise.all([
+      this.prisma.department.findFirst({
+        where: { id: dto.departmentId, deletedAt: null },
+        select: { id: true, name: true, code: true },
+      }),
+      this.prisma.probidhan.findFirst({
+        where: { id: targetProbidhanId, isActive: true, deletedAt: null },
+        select: { id: true, name: true, version: true, semesterWeights: true },
+      }),
+    ]);
+
+    if (!department) {
+      throw new NotFoundException('Department not found');
+    }
+
+    if (!probidhan) {
+      throw new NotFoundException('Active Probidhan not found');
+    }
+
+    // Persist selected Probidhan on StudentProfile if not already set
+    if (!student.probidhanId) {
+      await this.prisma.studentProfile.update({
+        where: { id: student.id },
+        data: { probidhanId: probidhan.id },
+      });
+    }
+
+    const isReferred = dto.gpa === 0 ? true : Boolean(dto.isReferred);
+
+    const savedResult = await this.prisma.studentResult.upsert({
+      where: {
+        studentId_semester: {
+          studentId: student.id,
+          semester: dto.semester,
+        },
+      },
+      create: {
+        studentId: student.id,
+        departmentId: dto.departmentId,
+        probidhanId: probidhan.id,
+        semester: dto.semester,
+        gpa: dto.gpa,
+        isReferred,
+      },
+      update: {
+        departmentId: dto.departmentId,
+        probidhanId: probidhan.id,
+        gpa: dto.gpa,
+        isReferred,
+      },
+      include: {
+        department: { select: { id: true, name: true, code: true } },
+        probidhan: { select: { id: true, name: true, version: true } },
+      },
+    });
+
+    const allResults = await this.prisma.studentResult.findMany({
+      where: { studentId: student.id },
+      orderBy: { semester: 'asc' },
+    });
+
+    const calculation = this.cgpaCalculator.calculate(
+      allResults.map((r) => ({
+        semester: r.semester,
+        gpa: r.gpa,
+        isReferred: r.isReferred,
+      })),
+      probidhan.semesterWeights,
+      dto.simulated8thGpa,
+    );
+
+    return {
+      message: `Semester ${dto.semester} GPA saved successfully`,
+      result: savedResult,
+      probidhan: {
+        id: probidhan.id,
+        name: probidhan.name,
+        version: probidhan.version,
+      },
+      ...calculation,
+    };
+  }
+
+  /**
+   * 4b. Select / Switch Student's Active Probidhan & Recalculate CGPA
+   */
+  async selectProbidhan(studentUserId: string, dto: SelectStudentProbidhanDto) {
+    const student = await this.getAuthorizedStudent(studentUserId);
+
+    const probidhan = await this.prisma.probidhan.findFirst({
+      where: { id: dto.probidhanId, isActive: true, deletedAt: null },
+      select: { id: true, name: true, version: true, semesterWeights: true },
+    });
+
+    if (!probidhan) {
+      throw new NotFoundException('Active Probidhan not found');
+    }
+
+    await this.prisma.studentProfile.update({
+      where: { id: student.id },
+      data: { probidhanId: probidhan.id },
+    });
+
+    const results = await this.prisma.studentResult.findMany({
+      where: { studentId: student.id },
+      orderBy: { semester: 'asc' },
+    });
+
+    const calculation = this.cgpaCalculator.calculate(
+      results.map((r) => ({
+        semester: r.semester,
+        gpa: r.gpa,
+        isReferred: r.isReferred,
+      })),
+      probidhan.semesterWeights,
+      dto.simulated8thGpa,
+    );
+
+    return {
+      message: `Probidhan "${probidhan.name}" selected successfully`,
+      probidhan: {
+        id: probidhan.id,
+        name: probidhan.name,
+        version: probidhan.version,
+      },
+      ...calculation,
+    };
+  }
+
+  /**
+   * 5. Fetch All Saved Semester GPAs + Actual/Projected CGPA & Performance Analytics
+   */
+  async getPerformance(studentUserId: string, query: QueryStudentPerformanceDto) {
+    const student = await this.getAuthorizedStudent(studentUserId);
+
+    const results = await this.prisma.studentResult.findMany({
+      where: { studentId: student.id },
+      include: {
+        department: { select: { id: true, name: true, code: true } },
+        probidhan: {
+          select: {
+            id: true,
+            name: true,
+            version: true,
+            semesterWeights: true,
+          },
+        },
+      },
+      orderBy: { semester: 'asc' },
+    });
+
+    let activeProbidhan: {
+      id: string;
+      name: string;
+      version: number;
+      semesterWeights: unknown;
+    } | null = null;
+
+    if (query.probidhanId) {
+      activeProbidhan = await this.prisma.probidhan.findFirst({
+        where: { id: query.probidhanId, isActive: true, deletedAt: null },
+        select: { id: true, name: true, version: true, semesterWeights: true },
+      });
+      if (!activeProbidhan) {
+        throw new NotFoundException('Active Probidhan not found');
+      }
+    } else if (student.probidhan && student.probidhan.isActive && !student.probidhan.deletedAt) {
+      activeProbidhan = {
+        id: student.probidhan.id,
+        name: student.probidhan.name,
+        version: student.probidhan.version,
+        semesterWeights: student.probidhan.semesterWeights,
+      };
+    } else if (results.length > 0) {
+      activeProbidhan = results[results.length - 1].probidhan;
+    } else {
+      activeProbidhan = await this.prisma.probidhan.findFirst({
+        where: { isActive: true, deletedAt: null },
+        orderBy: { name: 'desc' },
+        select: { id: true, name: true, version: true, semesterWeights: true },
+      });
+    }
+
+    const calculation = activeProbidhan
+      ? this.cgpaCalculator.calculate(
+          results.map((r) => ({
+            semester: r.semester,
+            gpa: r.gpa,
+            isReferred: r.isReferred,
+          })),
+          activeProbidhan.semesterWeights,
+          query.simulated8thGpa,
+        )
+      : null;
+
+    return {
+      message: 'Student performance retrieved successfully',
+      student: {
+        id: student.id,
+        name: student.user.name,
+        rollNo: student.rollNo,
+        registrationNo: student.registrationNo,
+        department: student.department?.name ?? null,
+        semester: student.semester,
+      },
+      probidhan: activeProbidhan
+        ? {
+            id: activeProbidhan.id,
+            name: activeProbidhan.name,
+            version: activeProbidhan.version,
+          }
+        : null,
+      results,
+      ...(calculation ?? {
+        actualCgpa: 0,
+        projectedCgpa: 0,
+        projected8thGpaUsed: query.simulated8thGpa ?? 4.0,
+        is8thSemesterSimulated: true,
+        totalSubmittedWeight: 0,
+        totalProjectedWeight: 0,
+        breakdown: [],
+        analytics: {
+          totalCompletedSemesters: 0,
+          trend: 'stable',
+          gpaChangeFromPrevious: null,
+          highestSemester: null,
+          lowestSemester: null,
+          referredSummary: {
+            hasReferred: false,
+            totalReferred: 0,
+            referredSemesters: [],
+          },
+        },
+      }),
+    };
+  }
+
+  /**
+   * 6. Delete/Reset a Specific Semester's GPA Entry
+   */
+  async deleteSemesterResult(studentUserId: string, semester: number) {
+    if (!Number.isInteger(semester) || semester < 1 || semester > 8) {
+      throw new BadRequestException('Semester must be an integer between 1 and 8');
+    }
+
+    const student = await this.getAuthorizedStudent(studentUserId);
+
+    const existing = await this.prisma.studentResult.findUnique({
+      where: {
+        studentId_semester: {
+          studentId: student.id,
+          semester,
+        },
+      },
+    });
+
+    if (!existing) {
+      throw new NotFoundException(`No result found for semester ${semester}`);
+    }
+
+    await this.prisma.studentResult.delete({
+      where: {
+        studentId_semester: {
+          studentId: student.id,
+          semester,
+        },
+      },
+    });
+
+    return {
+      message: `Semester ${semester} GPA removed successfully`,
+      semester,
+    };
   }
 }

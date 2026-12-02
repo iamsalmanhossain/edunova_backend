@@ -3,6 +3,7 @@ model StudentProfile {
   userId         String    @unique @map("user_id") @db.Uuid
   instituteId    String    @map("institute_id") @db.Uuid
   departmentId   String?   @map("department_id") @db.Uuid
+  probidhanId    String?   @map("probidhan_id") @db.Uuid
   rollNo         String?   @map("roll_no") @db.VarChar(50)
   registrationNo String?   @map("registration_no") @db.VarChar(50)
   semester       Int?
@@ -22,8 +23,10 @@ model StudentProfile {
   user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
   institute         Institute          @relation(fields: [instituteId], references: [id], onDelete: Restrict)
   department        Department?        @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  probidhan         Probidhan?         @relation(fields: [probidhanId], references: [id], onDelete: SetNull)
   attendanceRecords AttendanceRecord[]
   marks             StudentMark[]
+  semesterResults   StudentResult[]
 
   @@unique([instituteId, departmentId, shift, rollNo])
   @@index([instituteId, departmentId, semester, shift])
