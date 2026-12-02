@@ -1,3 +1,6 @@
+/**
+ * Shared CGPA & Performance Analytics Service (BTEB Probidhan weights)
+ */
 import { BadRequestException, Injectable } from '@nestjs/common';
 
 export interface SemesterResultInput {
