@@ -289,4 +289,15 @@ export class ProbidhanService {
     };
   }
 
+  async lookupByRollNo(query: LookupCgpaQueryDto) {
+    const trimmedRoll = query.rollNo.trim();
+    const student = await this.prisma.studentProfile.findFirst({
+      where: { rollNo: trimmedRoll, deletedAt: null, user: { deletedAt: null } },
+      select: {
+        rollNo: true,
+        user: { select: { name: true } },
+      },
+    });
+    return { student };
+  }
 }
