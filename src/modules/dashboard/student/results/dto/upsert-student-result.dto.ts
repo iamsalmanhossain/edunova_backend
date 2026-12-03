@@ -10,7 +10,7 @@ import {
 } from 'class-validator';
 
 /**
- * DTO for submitting or updating a student's semester GPA under a selected Probidhan.
+ * DTO for submitting or updating a student's semester GPA (departmentId & semester auto-resolve from profile if omitted).
  */
 export class UpsertStudentResultDto {
   @IsOptional()
