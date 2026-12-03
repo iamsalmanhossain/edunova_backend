@@ -289,15 +289,54 @@ export class ProbidhanService {
     };
   }
 
+  /**
+   * Public: Lookup saved semester GPAs by student roll number for Quick CGPA Calculator autofill
+   */
   async lookupByRollNo(query: LookupCgpaQueryDto) {
     const trimmedRoll = query.rollNo.trim();
+
     const student = await this.prisma.studentProfile.findFirst({
-      where: { rollNo: trimmedRoll, deletedAt: null, user: { deletedAt: null } },
+      where: {
+        rollNo: trimmedRoll,
+        deletedAt: null,
+        user: { deletedAt: null },
+      },
       select: {
         rollNo: true,
-        user: { select: { name: true } },
+        user: {
+          select: {
+            name: true,
+          },
+        },
+        department: {
+          select: {
+            code: true,
+            name: true,
+          },
+        },
+        probidhan: {
+          select: {
+            id: true,
+            name: true,
+            isActive: true,
+            deletedAt: true,
+          },
+        },
+        semesterResults: {
+          select: {
+            semester: true,
+            gpa: true,
+            isReferred: true,
+          },
+          orderBy: { semester: 'asc' },
+        },
       },
     });
-    return { student };
+
+    if (!student) {
+      throw new NotFoundException('No student found with this roll number.');
+    }
+
+    return { rollNo: student.rollNo, semesters: student.semesterResults };
   }
 }
