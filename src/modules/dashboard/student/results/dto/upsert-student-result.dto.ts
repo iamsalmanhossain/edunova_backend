@@ -13,8 +13,9 @@ import {
  * DTO for submitting or updating a student's semester GPA under a selected Probidhan.
  */
 export class UpsertStudentResultDto {
+  @IsOptional()
   @IsUUID()
-  departmentId!: string;
+  departmentId?: string;
 
   @IsOptional()
   @IsUUID()
