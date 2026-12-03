@@ -3,6 +3,9 @@ import { Public } from '@nestjs/authentication';
 import { ProbidhanService } from './probidhan.service.js';
 import { SyncProbidhanQueryDto } from './dto/sync-probidhan.dto.js';
 
+/**
+ * Public Probidhan listing and offline-sync endpoints.
+ */
 @Controller('probidhan')
 export class ProbidhanController {
   constructor(private readonly probidhanService: ProbidhanService) {}
