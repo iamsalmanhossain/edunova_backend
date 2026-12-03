@@ -378,7 +378,7 @@ export class StudentResultService {
     );
 
     return {
-      message: `Semester ${dto.semester ?? targetSemester} GPA saved successfully`,
+      message: `Semester ${targetSemester} GPA saved successfully`,
       result: savedResult,
       probidhan: {
         id: probidhan.id,
