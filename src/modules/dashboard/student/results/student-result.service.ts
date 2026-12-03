@@ -294,7 +294,12 @@ export class StudentResultService {
       );
     }
 
-        const targetProbidhanId = dto.probidhanId ?? student.probidhanId;
+    const targetSemester = dto.semester ?? student.semester;
+    if (!targetSemester || !Number.isInteger(targetSemester) || targetSemester < 1 || targetSemester > 8) {
+      throw new BadRequestException('Please provide a valid semester between 1 and 8');
+    }
+
+    const targetProbidhanId = dto.probidhanId ?? student.probidhanId;
     if (!targetProbidhanId) {
       throw new BadRequestException(
         'Please provide a probidhanId or select your Probidhan first',
@@ -334,14 +339,14 @@ export class StudentResultService {
       where: {
         studentId_semester: {
           studentId: student.id,
-          semester: dto.semester!,
+          semester: targetSemester,
         },
       },
       create: {
         studentId: student.id,
         departmentId: department.id,
         probidhanId: probidhan.id,
-        semester: dto.semester!,
+        semester: targetSemester,
         gpa: dto.gpa,
         isReferred,
       },
@@ -373,7 +378,7 @@ export class StudentResultService {
     );
 
     return {
-      message: `Semester ${dto.semester} GPA saved successfully`,
+      message: `Semester ${dto.semester ?? targetSemester} GPA saved successfully`,
       result: savedResult,
       probidhan: {
         id: probidhan.id,
