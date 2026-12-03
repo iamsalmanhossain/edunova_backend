@@ -337,6 +337,23 @@ export class ProbidhanService {
       throw new NotFoundException('No student found with this roll number.');
     }
 
-    return { rollNo: student.rollNo, semesters: student.semesterResults };
+    let resolvedProbidhan: { id: string; name: string } | null = null;
+
+    if (query.probidhanId) {
+      const requested = await this.prisma.probidhan.findFirst({
+        where: {
+          id: query.probidhanId,
+          isActive: true,
+          deletedAt: null,
+        },
+        select: { id: true, name: true },
+      });
+
+      if (!requested) {
+        throw new NotFoundException('Active Probidhan not found');
+      }
+      resolvedProbidhan = requested;
+    }
+    return { rollNo: student.rollNo, probidhan: resolvedProbidhan, semesters: student.semesterResults };
   }
 }
