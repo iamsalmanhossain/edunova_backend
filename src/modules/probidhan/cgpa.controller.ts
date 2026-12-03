@@ -8,6 +8,18 @@ import { LookupCgpaQueryDto } from './dto/lookup-cgpa.dto.js';
 export class CgpaController {
   constructor(private readonly probidhanService: ProbidhanService) {}
 
+  /**
+   * Public: Lookup saved semester GPAs by student roll number for Quick CGPA Calculator autofill
+   */
+  @Public()
+  @Get('lookup')
+  async lookup(@Query() query: LookupCgpaQueryDto) {
+    return this.probidhanService.lookupByRollNo(query);
+  }
+
+  /**
+   * Public: Stateless standalone CGPA calculator
+   */
   @Public()
   @Post('calculate')
   @HttpCode(HttpStatus.OK)
