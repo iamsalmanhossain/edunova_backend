@@ -21,11 +21,12 @@ export class UpsertStudentResultDto {
   @IsUUID()
   probidhanId?: string;
 
+  @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
   @Max(8)
-  semester!: number;
+  semester?: number;
 
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })
