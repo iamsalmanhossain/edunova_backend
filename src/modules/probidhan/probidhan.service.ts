@@ -10,6 +10,7 @@ import type { AuthenticatedUserContext } from '../auth/auth.constants.js';
 import { CreateProbidhanDto } from './dto/create-probidhan.dto.js';
 import { UpdateProbidhanDto } from './dto/update-probidhan.dto.js';
 import { CalculateCgpaDto } from './dto/calculate-cgpa.dto.js';
+import { LookupCgpaQueryDto } from './dto/lookup-cgpa.dto.js';
 import { CgpaCalculatorService } from './cgpa-calculator.service.js';
 
 @Injectable()
@@ -287,4 +288,5 @@ export class ProbidhanService {
       ...calculation,
     };
   }
+
 }
