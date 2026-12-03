@@ -5,6 +5,9 @@ import { ProbidhanService } from './probidhan.service.js';
 import { CalculateCgpaDto } from './dto/calculate-cgpa.dto.js';
 import { LookupCgpaQueryDto } from './dto/lookup-cgpa.dto.js';
 
+/**
+ * Public CGPA lookup and stateless calculation endpoints.
+ */
 @Controller('cgpa')
 export class CgpaController {
   constructor(private readonly probidhanService: ProbidhanService) {}
