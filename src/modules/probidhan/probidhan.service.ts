@@ -10,6 +10,7 @@ import type { AuthenticatedUserContext } from '../auth/auth.constants.js';
 import { CreateProbidhanDto } from './dto/create-probidhan.dto.js';
 import { UpdateProbidhanDto } from './dto/update-probidhan.dto.js';
 import { CalculateCgpaDto } from './dto/calculate-cgpa.dto.js';
+import { LookupCgpaQueryDto } from './dto/lookup-cgpa.dto.js';
 import { CgpaCalculatorService } from './cgpa-calculator.service.js';
 
 @Injectable()
@@ -285,6 +286,97 @@ export class ProbidhanService {
         version: probidhan.version,
       },
       ...calculation,
+    };
+  }
+
+  /**
+   * Public: Lookup saved semester GPAs by student roll number for Quick CGPA Calculator autofill
+   */
+  async lookupByRollNo(query: LookupCgpaQueryDto) {
+    const trimmedRoll = query.rollNo.trim();
+
+    const student = await this.prisma.studentProfile.findFirst({
+      where: {
+        rollNo: trimmedRoll,
+        deletedAt: null,
+        user: { deletedAt: null },
+      },
+      select: {
+        rollNo: true,
+        user: {
+          select: {
+            name: true,
+          },
+        },
+        department: {
+          select: {
+            code: true,
+            name: true,
+          },
+        },
+        probidhan: {
+          select: {
+            id: true,
+            name: true,
+            isActive: true,
+            deletedAt: true,
+          },
+        },
+        semesterResults: {
+          select: {
+            semester: true,
+            gpa: true,
+            isReferred: true,
+          },
+          orderBy: { semester: 'asc' },
+        },
+      },
+    });
+
+    if (!student) {
+      throw new NotFoundException('No student found with this roll number.');
+    }
+
+    let resolvedProbidhan: { id: string; name: string } | null = null;
+
+    if (query.probidhanId) {
+      const requested = await this.prisma.probidhan.findFirst({
+        where: {
+          id: query.probidhanId,
+          isActive: true,
+          deletedAt: null,
+        },
+        select: { id: true, name: true },
+      });
+
+      if (!requested) {
+        throw new NotFoundException('Active Probidhan not found');
+      }
+      resolvedProbidhan = requested;
+    } else if (
+      student.probidhan &&
+      student.probidhan.isActive &&
+      !student.probidhan.deletedAt
+    ) {
+      resolvedProbidhan = {
+        id: student.probidhan.id,
+        name: student.probidhan.name,
+      };
+    } else {
+      resolvedProbidhan = await this.prisma.probidhan.findFirst({
+        where: { isActive: true, deletedAt: null },
+        orderBy: { name: 'desc' },
+        select: { id: true, name: true },
+      });
+    }
+
+    return {
+      message: 'Student semester results retrieved successfully',
+      rollNo: student.rollNo,
+      studentName: student.user.name,
+      department: student.department?.code ?? student.department?.name ?? null,
+      probidhan: resolvedProbidhan,
+      semesters: student.semesterResults,
     };
   }
 }

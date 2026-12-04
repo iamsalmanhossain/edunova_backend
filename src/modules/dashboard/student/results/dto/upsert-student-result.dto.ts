@@ -10,21 +10,23 @@ import {
 } from 'class-validator';
 
 /**
- * DTO for submitting or updating a student's semester GPA under a selected Probidhan.
+ * DTO for submitting or updating a student's semester GPA (departmentId & semester auto-resolve from profile if omitted).
  */
 export class UpsertStudentResultDto {
+  @IsOptional()
   @IsUUID()
-  departmentId!: string;
+  departmentId?: string;
 
   @IsOptional()
   @IsUUID()
   probidhanId?: string;
 
+  @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
   @Max(8)
-  semester!: number;
+  semester?: number;
 
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })

@@ -287,6 +287,18 @@ export class StudentResultService {
   async upsertSemesterResult(studentUserId: string, dto: UpsertStudentResultDto) {
     const student = await this.getAuthorizedStudent(studentUserId);
 
+    const targetDepartmentId = dto.departmentId ?? student.departmentId;
+    if (!targetDepartmentId) {
+      throw new BadRequestException(
+        'No department assigned to your student profile. Please provide a departmentId.',
+      );
+    }
+
+    const targetSemester = dto.semester ?? student.semester;
+    if (!targetSemester || !Number.isInteger(targetSemester) || targetSemester < 1 || targetSemester > 8) {
+      throw new BadRequestException('Please provide a valid semester between 1 and 8');
+    }
+
     const targetProbidhanId = dto.probidhanId ?? student.probidhanId;
     if (!targetProbidhanId) {
       throw new BadRequestException(
@@ -296,7 +308,7 @@ export class StudentResultService {
 
     const [department, probidhan] = await Promise.all([
       this.prisma.department.findFirst({
-        where: { id: dto.departmentId, deletedAt: null },
+        where: { id: targetDepartmentId, deletedAt: null },
         select: { id: true, name: true, code: true },
       }),
       this.prisma.probidhan.findFirst({
@@ -327,19 +339,19 @@ export class StudentResultService {
       where: {
         studentId_semester: {
           studentId: student.id,
-          semester: dto.semester,
+          semester: targetSemester,
         },
       },
       create: {
         studentId: student.id,
-        departmentId: dto.departmentId,
+        departmentId: department.id,
         probidhanId: probidhan.id,
-        semester: dto.semester,
+        semester: targetSemester,
         gpa: dto.gpa,
         isReferred,
       },
       update: {
-        departmentId: dto.departmentId,
+        departmentId: department.id,
         probidhanId: probidhan.id,
         gpa: dto.gpa,
         isReferred,
@@ -366,7 +378,7 @@ export class StudentResultService {
     );
 
     return {
-      message: `Semester ${dto.semester} GPA saved successfully`,
+      message: `Semester ${targetSemester} GPA saved successfully`,
       result: savedResult,
       probidhan: {
         id: probidhan.id,
