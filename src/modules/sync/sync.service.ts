@@ -5,6 +5,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../core/prisma/prisma.service.js';
 import type { AuthenticatedUserContext } from '../auth/auth.constants.js';
@@ -123,7 +124,8 @@ export class SyncService {
     payload: Record<string, any>,
   ) {
     const teacher = this.assertApprovedTeacher(user);
-    const { id, subjectId, date, type = 'THEORY', remarks, records } = payload;
+    const { id, sessionId, subjectId, date, type = 'THEORY', remarks, records } = payload;
+    const targetId = id ?? sessionId;
 
     if (!subjectId || !date || !Array.isArray(records)) {
       throw new BadRequestException('subjectId, date, and records array are required');
@@ -151,7 +153,7 @@ export class SyncService {
         },
       },
       create: {
-        ...(id ? { id } : {}),
+        ...(targetId ? { id: targetId } : {}),
         instituteId: teacher.instituteId,
         departmentId: teacher.departmentId!,
         teacherId: teacher.id,
