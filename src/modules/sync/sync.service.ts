@@ -215,6 +215,7 @@ export class SyncService {
       passMarks,
       examDate,
       remarks,
+      publish,
     } = payload;
 
     const targetId = id ?? examId;
@@ -229,6 +230,9 @@ export class SyncService {
     if (!subject || subject.deletedAt || subject.departmentId !== teacher.departmentId) {
       throw new ForbiddenException('Subject not found or not in your department');
     }
+
+    const initialStatus = publish ? 'PUBLISHED' : 'DRAFT';
+    const now = new Date();
 
     await tx.exam.upsert({
       where: {
@@ -256,7 +260,8 @@ export class SyncService {
         passMarks: passMarks ?? null,
         examDate: examDate ? new Date(examDate) : null,
         remarks: remarks ?? null,
-        status: 'DRAFT',
+        status: initialStatus,
+        publishedAt: publish ? now : null,
       },
       update: {
         examType,
@@ -264,6 +269,7 @@ export class SyncService {
         passMarks: passMarks ?? null,
         examDate: examDate ? new Date(examDate) : null,
         remarks: remarks ?? null,
+        ...(publish ? { status: 'PUBLISHED', publishedAt: now } : {}),
         deletedAt: null,
       },
     });
