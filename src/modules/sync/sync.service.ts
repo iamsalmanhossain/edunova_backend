@@ -341,13 +341,17 @@ export class SyncService {
     payload: Record<string, any>,
   ) {
     const teacher = this.assertApprovedTeacher(user);
-    const { examId } = payload;
+    const { examId, id, status = 'PUBLISHED' } = payload;
+    const targetExamId = examId ?? id;
 
-    if (!examId) {
+    if (!targetExamId) {
       throw new BadRequestException('examId is required');
     }
+    if (status !== 'PUBLISHED' && status !== 'DRAFT') {
+      throw new BadRequestException('status must be PUBLISHED or DRAFT');
+    }
 
-    const exam = await tx.exam.findUnique({ where: { id: examId } });
+    const exam = await tx.exam.findUnique({ where: { id: targetExamId } });
     if (!exam || exam.deletedAt) {
       throw new NotFoundException('Exam not found');
     }
@@ -359,14 +363,14 @@ export class SyncService {
     await tx.exam.update({
       where: { id: exam.id },
       data: {
-        status: 'PUBLISHED',
-        publishedAt: exam.publishedAt ?? now,
+        status,
+        publishedAt: status === 'PUBLISHED' ? (exam.publishedAt ?? now) : null,
       },
     });
 
     await tx.studentMark.updateMany({
       where: { examId: exam.id, deletedAt: null },
-      data: { status: 'PUBLISHED' },
+      data: { status },
     });
   }
 
