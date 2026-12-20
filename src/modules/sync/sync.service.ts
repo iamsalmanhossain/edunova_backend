@@ -205,9 +205,11 @@ export class SyncService {
     const teacher = this.assertApprovedTeacher(user);
     const {
       id,
+      examId,
       subjectId,
       session,
       name,
+      examName,
       examType = 'MID_TERM',
       totalMarks,
       passMarks,
@@ -215,8 +217,12 @@ export class SyncService {
       remarks,
     } = payload;
 
-    if (!subjectId || !session || !name || typeof totalMarks !== 'number') {
-      throw new BadRequestException('subjectId, session, name, and totalMarks are required');
+    const targetId = id ?? examId;
+    const resolvedName = (name ?? examName)?.toString().trim();
+    const resolvedSession = session?.toString().trim() || `${new Date().getFullYear()}`;
+
+    if (!subjectId || !resolvedName || typeof totalMarks !== 'number') {
+      throw new BadRequestException('subjectId, name/examName, and totalMarks are required');
     }
 
     const subject = await tx.subject.findUnique({ where: { id: subjectId } });
@@ -231,20 +237,20 @@ export class SyncService {
           subjectId: subject.id,
           semester: subject.semester,
           shift: teacher.shift!,
-          session,
-          name,
+          session: resolvedSession,
+          name: resolvedName,
         },
       },
       create: {
-        ...(id ? { id } : {}),
+        ...(targetId ? { id: targetId } : {}),
         instituteId: teacher.instituteId,
         departmentId: teacher.departmentId!,
         teacherId: teacher.id,
         subjectId: subject.id,
         semester: subject.semester,
         shift: teacher.shift!,
-        session,
-        name,
+        session: resolvedSession,
+        name: resolvedName,
         examType,
         totalMarks,
         passMarks: passMarks ?? null,
