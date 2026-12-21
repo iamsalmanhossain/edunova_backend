@@ -374,6 +374,37 @@ export class SyncService {
     });
   }
 
+  private async handleDeleteExam(
+    tx: Prisma.TransactionClient,
+    user: AuthenticatedUserContext,
+    payload: Record<string, any>,
+  ) {
+    const teacher = this.assertApprovedTeacher(user);
+    const targetExamId = payload.examId ?? payload.id;
+
+    if (!targetExamId) {
+      throw new BadRequestException('examId is required');
+    }
+
+    const exam = await tx.exam.findUnique({ where: { id: targetExamId } });
+    if (!exam || exam.deletedAt) {
+      return; // Idempotent delete
+    }
+    if (exam.instituteId !== teacher.instituteId || exam.departmentId !== teacher.departmentId) {
+      throw new ForbiddenException('You are not authorized to delete this exam');
+    }
+
+    const now = new Date();
+    await tx.exam.update({
+      where: { id: exam.id },
+      data: { deletedAt: now },
+    });
+    await tx.studentMark.updateMany({
+      where: { examId: exam.id, deletedAt: null },
+      data: { deletedAt: now },
+    });
+  }
+
   private async handleUpdateStudentProfile(
     tx: Prisma.TransactionClient,
     user: AuthenticatedUserContext,
