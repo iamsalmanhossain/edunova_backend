@@ -92,6 +92,8 @@ export class SyncService {
     switch (item.action) {
       case SyncAction.MARK_ATTENDANCE:
         return this.handleMarkAttendance(tx, user, item.payload);
+      case SyncAction.PRE_ENROLL_STUDENTS:
+        return this.handlePreEnrollStudents(tx, user, item.payload);
       case SyncAction.CREATE_EXAM:
         return this.handleCreateExam(tx, user, item.payload);
       case SyncAction.SAVE_MARKS:
