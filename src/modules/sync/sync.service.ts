@@ -407,6 +407,70 @@ export class SyncService {
     });
   }
 
+  private async handlePreEnrollStudents(
+    tx: Prisma.TransactionClient,
+    user: AuthenticatedUserContext,
+    payload: Record<string, any>,
+  ) {
+    const teacher = this.assertApprovedTeacher(user);
+    const { semester, session, students } = payload;
+
+    if (!semester || !Array.isArray(students) || students.length === 0) {
+      throw new BadRequestException('semester and non-empty students array are required');
+    }
+
+    const dummyHash = '$argon2id$v=19$m=65536,t=3,p=4$unclaimed_dummy_password_hash$edunova';
+
+    for (const st of students) {
+      if (!st?.rollNo || !st?.name) continue;
+      const roll = st.rollNo.toString().trim();
+
+      const existing = await tx.studentProfile.findFirst({
+        where: {
+          instituteId: teacher.instituteId,
+          departmentId: teacher.departmentId!,
+          shift: teacher.shift!,
+          rollNo: roll,
+          deletedAt: null,
+        },
+      });
+      if (existing) {
+        continue; // Idempotent: skip if already enrolled
+      }
+
+      const placeholderEmail = `unclaimed_${teacher.departmentId!.slice(0, 6)}_${teacher.shift}_${roll}_${Date.now()}_${randomUUID().slice(0, 4)}@edunova.local`;
+      const createdUser = await tx.user.create({
+        data: {
+          ...(st.userId ? { id: st.userId } : {}),
+          name: st.name.toString().trim(),
+          email: placeholderEmail,
+          phone: st.phone?.toString().trim() || null,
+          password: dummyHash,
+          role: 'STUDENT',
+          status: 'PENDING',
+        },
+      });
+
+      await tx.studentProfile.create({
+        data: {
+          ...(st.id ? { id: st.id } : {}),
+          userId: createdUser.id,
+          instituteId: teacher.instituteId,
+          departmentId: teacher.departmentId!,
+          shift: teacher.shift!,
+          semester: Number(semester),
+          rollNo: roll,
+          registrationNo: st.registrationNo?.toString().trim() || null,
+          session: session?.toString().trim() || null,
+          gender: st.gender || null,
+          guardianName: st.guardianName?.toString().trim() || null,
+          guardianPhone: st.guardianPhone?.toString().trim() || null,
+          isClaimed: false,
+        },
+      });
+    }
+  }
+
   private async handleUpdateStudentProfile(
     tx: Prisma.TransactionClient,
     user: AuthenticatedUserContext,
