@@ -98,6 +98,8 @@ export class SyncService {
         return this.handleSaveMarks(tx, user, item.payload);
       case SyncAction.PUBLISH_RESULT:
         return this.handlePublishResult(tx, user, item.payload);
+      case SyncAction.DELETE_EXAM:
+        return this.handleDeleteExam(tx, user, item.payload);
       case SyncAction.UPDATE_STUDENT_PROFILE:
         return this.handleUpdateStudentProfile(tx, user, item.payload);
       default:
