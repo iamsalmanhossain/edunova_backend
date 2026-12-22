@@ -603,6 +603,34 @@ export class SyncService {
     });
   }
 
+  private async handleDeleteDiaryEntry(
+    tx: Prisma.TransactionClient,
+    user: AuthenticatedUserContext,
+    payload: Record<string, any>,
+  ) {
+    this.assertApprovedTeacher(user);
+    const targetId = payload.id ?? payload.diaryId;
+    if (!targetId) {
+      throw new BadRequestException('Diary entry id is required');
+    }
+
+    let log = await tx.auditLog.findUnique({ where: { id: targetId } });
+    if (!log) {
+      const teacherLogs = await tx.auditLog.findMany({
+        where: { action: 'CLASS_DIARY_ENTRY', actorId: user.id },
+      });
+      log = teacherLogs.find((l) => (l.metadata as any)?.id === targetId) || null;
+    }
+    if (!log || log.action !== 'CLASS_DIARY_ENTRY') {
+      return; // Idempotent delete
+    }
+    if (log.actorId !== user.id) {
+      throw new ForbiddenException('You can only delete your own diary entries');
+    }
+
+    await tx.auditLog.delete({ where: { id: log.id } });
+  }
+
   private async handleUpdateStudentProfile(
     tx: Prisma.TransactionClient,
     user: AuthenticatedUserContext,
