@@ -550,6 +550,59 @@ export class SyncService {
     });
   }
 
+  private async handleUpdateDiaryEntry(
+    tx: Prisma.TransactionClient,
+    user: AuthenticatedUserContext,
+    payload: Record<string, any>,
+  ) {
+    this.assertApprovedTeacher(user);
+    const targetId = payload.id ?? payload.diaryId;
+    if (!targetId) {
+      throw new BadRequestException('Diary entry id is required');
+    }
+
+    let log = await tx.auditLog.findUnique({ where: { id: targetId } });
+    if (!log) {
+      const teacherLogs = await tx.auditLog.findMany({
+        where: { action: 'CLASS_DIARY_ENTRY', actorId: user.id },
+      });
+      log = teacherLogs.find((l) => (l.metadata as any)?.id === targetId) || null;
+    }
+    if (!log || log.action !== 'CLASS_DIARY_ENTRY') {
+      throw new NotFoundException('Class diary entry not found');
+    }
+    if (log.actorId !== user.id) {
+      throw new ForbiddenException('You can only update your own diary entries');
+    }
+
+    const prev = (log.metadata as Record<string, any>) || {};
+    const updatedMetadata = {
+      ...prev,
+      ...(payload.subjectId !== undefined && { subjectId: payload.subjectId }),
+      ...(payload.semester !== undefined && { semester: Number(payload.semester) }),
+      ...(payload.date !== undefined && { date: payload.date }),
+      ...(payload.chapter !== undefined && { chapter: payload.chapter?.toString().trim() }),
+      ...(payload.topicsTaught !== undefined && { topicsTaught: payload.topicsTaught?.toString().trim() }),
+      ...(payload.nextClassPlan !== undefined && { nextClassPlan: payload.nextClassPlan?.toString().trim() }),
+      ...(payload.classNoteUrl !== undefined && { classNoteUrl: payload.classNoteUrl?.toString().trim() }),
+      ...(payload.classNoteTitle !== undefined && { classNoteTitle: payload.classNoteTitle?.toString().trim() }),
+      ...(payload.hasExam !== undefined && { hasExam: Boolean(payload.hasExam) }),
+      ...(payload.examTitle !== undefined && { examTitle: payload.examTitle?.toString().trim() }),
+      ...(payload.examDate !== undefined && { examDate: payload.examDate }),
+      ...(payload.examType !== undefined && { examType: payload.examType }),
+      ...(payload.examSyllabus !== undefined && { examSyllabus: payload.examSyllabus?.toString().trim() }),
+      updatedAt: new Date().toISOString(),
+    };
+
+    await tx.auditLog.update({
+      where: { id: log.id },
+      data: {
+        entityId: updatedMetadata.subjectId,
+        metadata: updatedMetadata as any,
+      },
+    });
+  }
+
   private async handleUpdateStudentProfile(
     tx: Prisma.TransactionClient,
     user: AuthenticatedUserContext,
