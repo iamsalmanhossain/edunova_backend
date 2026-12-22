@@ -473,6 +473,83 @@ export class SyncService {
     }
   }
 
+  private async handleCreateDiaryEntry(
+    tx: Prisma.TransactionClient,
+    user: AuthenticatedUserContext,
+    payload: Record<string, any>,
+  ) {
+    const teacher = this.assertApprovedTeacher(user);
+    const {
+      id,
+      subjectId,
+      semester,
+      date,
+      chapter,
+      topicsTaught,
+      nextClassPlan,
+      classNoteUrl,
+      classNoteTitle,
+      hasExam,
+      examTitle,
+      examDate,
+      examType,
+      examSyllabus,
+    } = payload;
+
+    if (!subjectId || !topicsTaught) {
+      throw new BadRequestException('subjectId and topicsTaught are required');
+    }
+
+    const subject = await tx.subject.findUnique({
+      where: { id: subjectId },
+      include: { department: true },
+    });
+    if (!subject || subject.deletedAt || subject.departmentId !== teacher.departmentId) {
+      throw new ForbiddenException('Subject not found or not in your department');
+    }
+
+    const entryId = id || randomUUID();
+    const effectiveSemester = semester ? Number(semester) : subject.semester;
+    const nowIso = new Date().toISOString();
+
+    const metadata = {
+      id: entryId,
+      subjectId: subject.id,
+      subjectName: subject.name,
+      subjectCode: subject.code,
+      semester: effectiveSemester,
+      shift: teacher.shift!,
+      departmentId: teacher.departmentId!,
+      departmentName: subject.department?.name || '',
+      teacherId: user.id,
+      teacherName: user.name,
+      date: date || nowIso.split('T')[0],
+      chapter: chapter?.toString().trim(),
+      topicsTaught: topicsTaught.toString().trim(),
+      nextClassPlan: nextClassPlan?.toString().trim(),
+      classNoteUrl: classNoteUrl?.toString().trim(),
+      classNoteTitle: classNoteTitle?.toString().trim(),
+      hasExam: Boolean(hasExam),
+      examTitle: examTitle?.toString().trim(),
+      examDate: examDate || undefined,
+      examType: examType || 'CLASS_TEST',
+      examSyllabus: examSyllabus?.toString().trim(),
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+
+    await tx.auditLog.create({
+      data: {
+        id: entryId,
+        actorId: user.id,
+        action: 'CLASS_DIARY_ENTRY',
+        entityType: 'SUBJECT',
+        entityId: subject.id,
+        metadata: metadata as any,
+      },
+    });
+  }
+
   private async handleUpdateStudentProfile(
     tx: Prisma.TransactionClient,
     user: AuthenticatedUserContext,
