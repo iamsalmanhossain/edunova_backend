@@ -719,6 +719,27 @@ export class SyncService {
     });
   }
 
+  private async handleDeleteStudentResult(
+    tx: Prisma.TransactionClient,
+    user: AuthenticatedUserContext,
+    payload: Record<string, any>,
+  ) {
+    if (user.role !== 'STUDENT' || !user.studentProfile) {
+      throw new ForbiddenException('Only students can delete semester results');
+    }
+    const semester = Number(payload.semester);
+    if (!semester || semester < 1 || semester > 8) {
+      throw new BadRequestException('Valid semester (1-8) is required');
+    }
+
+    await tx.studentResult.deleteMany({
+      where: {
+        studentId: user.studentProfile.id,
+        semester,
+      },
+    });
+  }
+
   private async handleUpdateStudentProfile(
     tx: Prisma.TransactionClient,
     user: AuthenticatedUserContext,
