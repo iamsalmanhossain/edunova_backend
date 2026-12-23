@@ -637,6 +637,32 @@ export class SyncService {
     await tx.auditLog.delete({ where: { id: log.id } });
   }
 
+  private async handleSelectStudentProbidhan(
+    tx: Prisma.TransactionClient,
+    user: AuthenticatedUserContext,
+    payload: Record<string, any>,
+  ) {
+    if (user.role !== 'STUDENT' || !user.studentProfile) {
+      throw new ForbiddenException('Only students can select a probidhan');
+    }
+    const { probidhanId } = payload;
+    if (!probidhanId) {
+      throw new BadRequestException('probidhanId is required');
+    }
+
+    const probidhan = await tx.probidhan.findFirst({
+      where: { id: probidhanId, isActive: true, deletedAt: null },
+    });
+    if (!probidhan) {
+      throw new NotFoundException('Active Probidhan not found');
+    }
+
+    await tx.studentProfile.update({
+      where: { id: user.studentProfile.id },
+      data: { probidhanId: probidhan.id },
+    });
+  }
+
   private async handleUpdateStudentProfile(
     tx: Prisma.TransactionClient,
     user: AuthenticatedUserContext,
