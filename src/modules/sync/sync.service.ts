@@ -108,6 +108,12 @@ export class SyncService {
         return this.handleUpdateDiaryEntry(tx, user, item.payload);
       case SyncAction.DELETE_DIARY_ENTRY:
         return this.handleDeleteDiaryEntry(tx, user, item.payload);
+      case SyncAction.SELECT_STUDENT_PROBIDHAN:
+        return this.handleSelectStudentProbidhan(tx, user, item.payload);
+      case SyncAction.UPSERT_STUDENT_RESULT:
+        return this.handleUpsertStudentResult(tx, user, item.payload);
+      case SyncAction.DELETE_STUDENT_RESULT:
+        return this.handleDeleteStudentResult(tx, user, item.payload);
       case SyncAction.UPDATE_STUDENT_PROFILE:
         return this.handleUpdateStudentProfile(tx, user, item.payload);
       default:
