@@ -663,6 +663,62 @@ export class SyncService {
     });
   }
 
+  private async handleUpsertStudentResult(
+    tx: Prisma.TransactionClient,
+    user: AuthenticatedUserContext,
+    payload: Record<string, any>,
+  ) {
+    if (user.role !== 'STUDENT' || !user.studentProfile) {
+      throw new ForbiddenException('Only students can save semester results');
+    }
+    const student = user.studentProfile;
+    const studentRecord = await tx.studentProfile.findUnique({
+      where: { id: student.id },
+      select: { probidhanId: true },
+    });
+    const semester = Number(payload.semester ?? student.semester);
+    const gpa = Number(payload.gpa);
+    const departmentId = payload.departmentId ?? student.departmentId;
+    const probidhanId = payload.probidhanId ?? studentRecord?.probidhanId;
+
+    if (!departmentId || !probidhanId || Number.isNaN(gpa) || gpa < 0 || gpa > 4 || semester < 1 || semester > 8) {
+      throw new BadRequestException('Valid departmentId, probidhanId, semester (1-8), and gpa (0-4) are required');
+    }
+
+    if (!studentRecord?.probidhanId) {
+      await tx.studentProfile.update({
+        where: { id: student.id },
+        data: { probidhanId },
+      });
+    }
+
+    const isReferred = gpa === 0 ? true : Boolean(payload.isReferred);
+
+    await tx.studentResult.upsert({
+      where: {
+        studentId_semester: {
+          studentId: student.id,
+          semester,
+        },
+      },
+      create: {
+        ...(payload.id ? { id: payload.id } : {}),
+        studentId: student.id,
+        departmentId,
+        probidhanId,
+        semester,
+        gpa,
+        isReferred,
+      },
+      update: {
+        departmentId,
+        probidhanId,
+        gpa,
+        isReferred,
+      },
+    });
+  }
+
   private async handleUpdateStudentProfile(
     tx: Prisma.TransactionClient,
     user: AuthenticatedUserContext,
