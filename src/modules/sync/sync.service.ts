@@ -116,6 +116,14 @@ export class SyncService {
         return this.handleDeleteStudentResult(tx, user, item.payload);
       case SyncAction.UPDATE_STUDENT_PROFILE:
         return this.handleUpdateStudentProfile(tx, user, item.payload);
+      case SyncAction.UPDATE_USER_PROFILE:
+        return this.handleUpdateUserProfile(tx, user, item.payload);
+      case SyncAction.MARK_NOTIFICATION_READ:
+        return this.handleMarkNotificationRead(tx, user, item.payload);
+      case SyncAction.MARK_ALL_NOTIFICATIONS_READ:
+        return this.handleMarkAllNotificationsRead(tx, user);
+      case SyncAction.DELETE_NOTIFICATION:
+        return this.handleDeleteNotification(tx, user, item.payload);
       default:
         throw new BadRequestException(`Unsupported sync action: ${item.action}`);
     }
