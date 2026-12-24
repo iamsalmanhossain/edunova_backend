@@ -773,6 +773,59 @@ export class SyncService {
     }
   }
 
+  private async handleMarkNotificationRead(
+    tx: Prisma.TransactionClient,
+    user: AuthenticatedUserContext,
+    payload: Record<string, any>,
+  ) {
+    const id = payload.id ?? payload.notificationId;
+    if (!id) {
+      throw new BadRequestException('Notification id is required');
+    }
+
+    const log = await tx.auditLog.findFirst({
+      where: { id, entityType: 'STUDENT_NOTIFICATION', entityId: user.id },
+    });
+    if (!log) return;
+
+    const meta = (log.metadata as Record<string, any>) || {};
+    await tx.auditLog.update({
+      where: { id: log.id },
+      data: {
+        metadata: {
+          ...meta,
+          isRead: true,
+          readAt: meta.readAt || new Date().toISOString(),
+        } as any,
+      },
+    });
+  }
+
+  private async handleMarkAllNotificationsRead(
+    tx: Prisma.TransactionClient,
+    user: AuthenticatedUserContext,
+  ) {
+    const logs = await tx.auditLog.findMany({
+      where: { entityType: 'STUDENT_NOTIFICATION', entityId: user.id },
+    });
+    const nowIso = new Date().toISOString();
+
+    for (const log of logs) {
+      const meta = (log.metadata as Record<string, any>) || {};
+      if (meta.isRead) continue;
+      await tx.auditLog.update({
+        where: { id: log.id },
+        data: {
+          metadata: {
+            ...meta,
+            isRead: true,
+            readAt: nowIso,
+          } as any,
+        },
+      });
+    }
+  }
+
   private async handleUpdateStudentProfile(
     tx: Prisma.TransactionClient,
     user: AuthenticatedUserContext,
