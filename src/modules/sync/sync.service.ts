@@ -746,6 +746,33 @@ export class SyncService {
     });
   }
 
+  private async handleUpdateUserProfile(
+    tx: Prisma.TransactionClient,
+    user: AuthenticatedUserContext,
+    payload: Record<string, any>,
+  ) {
+    await tx.user.update({
+      where: { id: user.id },
+      data: {
+        ...(payload.name ? { name: payload.name.toString().trim() } : {}),
+        ...(payload.phone !== undefined ? { phone: payload.phone?.toString().trim() || null } : {}),
+        ...(payload.avatarUrl !== undefined ? { avatarUrl: payload.avatarUrl?.toString().trim() || null } : {}),
+      },
+    });
+
+    if (user.role === 'STUDENT' && user.studentProfile && payload.studentProfile) {
+      await this.handleUpdateStudentProfile(tx, user, payload.studentProfile);
+    } else if (user.role === 'TEACHER' && user.teacherProfile && payload.teacherProfile) {
+      const tp = payload.teacherProfile;
+      await tx.teacherProfile.update({
+        where: { id: user.teacherProfile.id },
+        data: {
+          ...(tp.designation !== undefined && { designation: tp.designation }),
+        },
+      });
+    }
+  }
+
   private async handleUpdateStudentProfile(
     tx: Prisma.TransactionClient,
     user: AuthenticatedUserContext,
