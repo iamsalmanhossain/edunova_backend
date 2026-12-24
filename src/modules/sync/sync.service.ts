@@ -826,6 +826,21 @@ export class SyncService {
     }
   }
 
+  private async handleDeleteNotification(
+    tx: Prisma.TransactionClient,
+    user: AuthenticatedUserContext,
+    payload: Record<string, any>,
+  ) {
+    const id = payload.id ?? payload.notificationId;
+    if (!id) {
+      throw new BadRequestException('Notification id is required');
+    }
+
+    await tx.auditLog.deleteMany({
+      where: { id, entityType: 'STUDENT_NOTIFICATION', entityId: user.id },
+    });
+  }
+
   private async handleUpdateStudentProfile(
     tx: Prisma.TransactionClient,
     user: AuthenticatedUserContext,
