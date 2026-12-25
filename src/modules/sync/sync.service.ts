@@ -965,17 +965,22 @@ export class SyncService {
 
     if (user.role === 'TEACHER' && user.teacherProfile) {
       const profile = user.teacherProfile;
+      const shared = await this.pullSharedContext(user, profile.instituteId, sinceDate);
+
       if (!profile.departmentId || !profile.shift) {
         return {
           serverTime,
           since: sinceDate.toISOString(),
           changes: {
+            ...shared,
             subjects: [],
             students: [],
             attendanceSessions: [],
             attendanceRecords: [],
             exams: [],
             studentMarks: [],
+            diaryEntries: [],
+            studentResults: [],
           },
         };
       }
