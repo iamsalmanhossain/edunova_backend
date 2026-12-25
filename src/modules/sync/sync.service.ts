@@ -985,7 +985,7 @@ export class SyncService {
         };
       }
 
-      const [subjects, students, attendanceSessions, attendanceRecords, exams, studentMarks] =
+      const [subjects, students, attendanceSessions, attendanceRecords, exams, studentMarks, diaryLogs] =
         await Promise.all([
           this.prisma.subject.findMany({
             where: { departmentId: profile.departmentId, updatedAt: { gt: sinceDate } },
@@ -1037,7 +1037,20 @@ export class SyncService {
               },
             },
           }),
+          this.prisma.auditLog.findMany({
+            where: {
+              action: 'CLASS_DIARY_ENTRY',
+              actorId: user.id,
+            },
+            orderBy: { createdAt: 'desc' },
+            take: 100,
+          }),
         ]);
+
+      const diaryEntries = diaryLogs.map((log) => ({
+        ...((log.metadata as Record<string, any>) || {}),
+        logId: log.id,
+      }));
 
       return {
         serverTime,
