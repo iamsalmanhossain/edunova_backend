@@ -1056,12 +1056,15 @@ export class SyncService {
         serverTime,
         since: sinceDate.toISOString(),
         changes: {
+          ...shared,
           subjects,
           students,
           attendanceSessions,
           attendanceRecords,
           exams,
           studentMarks,
+          diaryEntries,
+          studentResults: [],
         },
       };
     }
