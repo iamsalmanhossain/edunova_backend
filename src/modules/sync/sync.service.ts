@@ -871,6 +871,86 @@ export class SyncService {
     });
   }
 
+  private async pullSharedContext(
+    user: AuthenticatedUserContext,
+    instituteId: string | undefined,
+    sinceDate: Date,
+  ) {
+    const [userRow, notificationLogs, probidhans, departments, institutes] = await Promise.all([
+      this.prisma.user.findUnique({
+        where: { id: user.id },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          phone: true,
+          avatarUrl: true,
+          role: true,
+          status: true,
+          updatedAt: true,
+          studentProfile: {
+            include: {
+              institute: { select: { id: true, name: true, code: true } },
+              department: { select: { id: true, name: true, code: true } },
+            },
+          },
+          teacherProfile: {
+            include: {
+              institute: { select: { id: true, name: true, code: true } },
+              department: { select: { id: true, name: true, code: true } },
+            },
+          },
+        },
+      }),
+      this.prisma.auditLog.findMany({
+        where: {
+          entityType: 'STUDENT_NOTIFICATION',
+          entityId: user.id,
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 100,
+      }),
+      this.prisma.probidhan.findMany({
+        where: { isActive: true, updatedAt: { gt: sinceDate } },
+      }),
+      this.prisma.department.findMany({
+        where: { updatedAt: { gt: sinceDate } },
+      }),
+      instituteId
+        ? this.prisma.institute.findMany({
+            where: { id: instituteId, updatedAt: { gt: sinceDate } },
+          })
+        : Promise.resolve([]),
+    ]);
+
+    const notifications = notificationLogs.map((log) => {
+      const meta = (log.metadata as Record<string, any>) || {};
+      return {
+        id: log.id,
+        recipientUserId: user.id,
+        senderUserId: meta.senderUserId || log.actorId || undefined,
+        senderName: meta.senderName || 'Academic Office',
+        senderRole: meta.senderRole || 'TEACHER',
+        type: meta.type || 'SYSTEM_NOTICE',
+        title: meta.title || 'Academic Update',
+        message: meta.message || '',
+        route: meta.route || '/dashboard/student',
+        isRead: !!meta.isRead,
+        readAt: meta.readAt || null,
+        createdAt: meta.createdAt || log.createdAt.toISOString(),
+        metadata: meta.metadata || {},
+      };
+    });
+
+    return {
+      profile: userRow,
+      notifications,
+      probidhans,
+      departments,
+      institutes,
+    };
+  }
+
   /**
    * Delta Pull: returns all records updated (or soft-deleted) after `since`,
    * strictly scoped to the authenticated user's role and institute.
