@@ -1139,10 +1139,16 @@ export class SyncService {
         }),
       ]);
 
-      const diaryEntries = diaryLogs.map((log) => ({
-        ...((log.metadata as Record<string, any>) || {}),
-        logId: log.id,
-      }));
+      const diaryEntries = diaryLogs
+        .map((log) => ({
+          ...((log.metadata as Record<string, any>) || {}),
+          logId: log.id,
+        }))
+        .filter(
+          (entry: Record<string, any>) =>
+            (!profile.departmentId || entry.departmentId === profile.departmentId) &&
+            (!profile.shift || entry.shift === profile.shift),
+        );
 
       return {
         serverTime,
@@ -1171,6 +1177,12 @@ export class SyncService {
         attendanceRecords: [],
         exams: [],
         studentMarks: [],
+        diaryEntries: [],
+        studentResults: [],
+        notifications: [],
+        probidhans: [],
+        departments: [],
+        institutes: [],
       },
     };
   }
