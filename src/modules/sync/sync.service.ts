@@ -1139,16 +1139,24 @@ export class SyncService {
         }),
       ]);
 
+      const diaryEntries = diaryLogs.map((log) => ({
+        ...((log.metadata as Record<string, any>) || {}),
+        logId: log.id,
+      }));
+
       return {
         serverTime,
         since: sinceDate.toISOString(),
         changes: {
+          ...shared,
           subjects,
           students,
           attendanceSessions,
           attendanceRecords,
           exams,
           studentMarks,
+          diaryEntries,
+          studentResults,
         },
       };
     }
