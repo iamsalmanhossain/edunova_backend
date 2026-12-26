@@ -1073,51 +1073,71 @@ export class SyncService {
       const profile = user.studentProfile;
       const shared = await this.pullSharedContext(user, profile.instituteId, sinceDate);
 
-      const [subjects, students, attendanceSessions, attendanceRecords, exams, studentMarks] =
-        await Promise.all([
-          profile.departmentId
-            ? this.prisma.subject.findMany({
-                where: { departmentId: profile.departmentId, updatedAt: { gt: sinceDate } },
-              })
-            : Promise.resolve([]),
-          this.prisma.studentProfile.findMany({
-            where: { id: profile.id, updatedAt: { gt: sinceDate } },
-            include: {
-              user: { select: { id: true, name: true, email: true, phone: true, avatarUrl: true, status: true } },
-            },
-          }),
-          profile.departmentId && profile.shift
-            ? this.prisma.attendanceSession.findMany({
-                where: {
-                  instituteId: profile.instituteId,
-                  departmentId: profile.departmentId,
-                  shift: profile.shift,
-                  updatedAt: { gt: sinceDate },
-                },
-              })
-            : Promise.resolve([]),
-          this.prisma.attendanceRecord.findMany({
-            where: { studentId: profile.id, updatedAt: { gt: sinceDate } },
-          }),
-          profile.departmentId && profile.shift
-            ? this.prisma.exam.findMany({
-                where: {
-                  instituteId: profile.instituteId,
-                  departmentId: profile.departmentId,
-                  shift: profile.shift,
-                  status: 'PUBLISHED',
-                  updatedAt: { gt: sinceDate },
-                },
-              })
-            : Promise.resolve([]),
-          this.prisma.studentMark.findMany({
-            where: {
-              studentId: profile.id,
-              status: 'PUBLISHED',
-              updatedAt: { gt: sinceDate },
-            },
-          }),
-        ]);
+      const [
+        subjects,
+        students,
+        attendanceSessions,
+        attendanceRecords,
+        exams,
+        studentMarks,
+        studentResults,
+        diaryLogs,
+      ] = await Promise.all([
+        profile.departmentId
+          ? this.prisma.subject.findMany({
+              where: { departmentId: profile.departmentId, updatedAt: { gt: sinceDate } },
+            })
+          : Promise.resolve([]),
+        this.prisma.studentProfile.findMany({
+          where: { id: profile.id, updatedAt: { gt: sinceDate } },
+          include: {
+            user: { select: { id: true, name: true, email: true, phone: true, avatarUrl: true, status: true } },
+          },
+        }),
+        profile.departmentId && profile.shift
+          ? this.prisma.attendanceSession.findMany({
+              where: {
+                instituteId: profile.instituteId,
+                departmentId: profile.departmentId,
+                shift: profile.shift,
+                updatedAt: { gt: sinceDate },
+              },
+            })
+          : Promise.resolve([]),
+        this.prisma.attendanceRecord.findMany({
+          where: { studentId: profile.id, updatedAt: { gt: sinceDate } },
+        }),
+        profile.departmentId && profile.shift
+          ? this.prisma.exam.findMany({
+              where: {
+                instituteId: profile.instituteId,
+                departmentId: profile.departmentId,
+                shift: profile.shift,
+                status: 'PUBLISHED',
+                updatedAt: { gt: sinceDate },
+              },
+            })
+          : Promise.resolve([]),
+        this.prisma.studentMark.findMany({
+          where: {
+            studentId: profile.id,
+            status: 'PUBLISHED',
+            updatedAt: { gt: sinceDate },
+          },
+        }),
+        this.prisma.studentResult.findMany({
+          where: {
+            studentId: profile.id,
+            updatedAt: { gt: sinceDate },
+          },
+          orderBy: { semester: 'asc' },
+        }),
+        this.prisma.auditLog.findMany({
+          where: { action: 'CLASS_DIARY_ENTRY' },
+          orderBy: { createdAt: 'desc' },
+          take: 150,
+        }),
+      ]);
 
       return {
         serverTime,
