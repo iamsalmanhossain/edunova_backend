@@ -1071,6 +1071,7 @@ export class SyncService {
 
     if (user.role === 'STUDENT' && user.studentProfile) {
       const profile = user.studentProfile;
+      const shared = await this.pullSharedContext(user, profile.instituteId, sinceDate);
 
       const [subjects, students, attendanceSessions, attendanceRecords, exams, studentMarks] =
         await Promise.all([
