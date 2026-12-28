@@ -112,4 +112,43 @@ export class AppLinkService {
     return record;
   }
 
+  /**
+   * Admin: update an existing app link record.
+   */
+  async update(id: string, dto: UpdateAppLinkDto) {
+    const existing = await this.findOne(id);
+    const nextPlatform = (dto.platform ?? existing.platform).trim().toUpperCase();
+
+    return this.prisma.$transaction(async (tx) => {
+      if (dto.isLatest === true) {
+        await tx.appLink.updateMany({
+          where: { platform: nextPlatform, isLatest: true, id: { not: id } },
+          data: { isLatest: false },
+        });
+      }
+
+      return tx.appLink.update({
+        where: { id },
+        data: {
+          ...(dto.versionName !== undefined && { versionName: dto.versionName.trim() }),
+          ...(dto.downloadUrl !== undefined && { downloadUrl: dto.downloadUrl.trim() }),
+          ...(dto.platform !== undefined && { platform: nextPlatform }),
+          ...(dto.releaseNotes !== undefined && {
+            releaseNotes: dto.releaseNotes ? dto.releaseNotes.trim() : null,
+          }),
+          ...(dto.isLatest !== undefined && { isLatest: dto.isLatest }),
+          ...(dto.isActive !== undefined && { isActive: dto.isActive }),
+        },
+      });
+    });
+  }
+
+  /**
+   * Admin: delete an app link record by ID.
+   */
+  async remove(id: string) {
+    await this.findOne(id);
+    await this.prisma.appLink.delete({ where: { id } });
+    return { message: 'App link deleted successfully.' };
+  }
 }
