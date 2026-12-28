@@ -34,4 +34,34 @@ export class AppLinkService {
     return latest;
   }
 
+  /**
+   * Admin: create a new app link release.
+   * When `isLatest` is true (default), previous latest flags for the same platform are cleared.
+   */
+  async create(dto: CreateAppLinkDto) {
+    const platform = (dto.platform || 'ANDROID').trim().toUpperCase();
+    const isLatest = dto.isLatest ?? true;
+    const isActive = dto.isActive ?? true;
+
+    return this.prisma.$transaction(async (tx) => {
+      if (isLatest) {
+        await tx.appLink.updateMany({
+          where: { platform, isLatest: true },
+          data: { isLatest: false },
+        });
+      }
+
+      return tx.appLink.create({
+        data: {
+          versionName: dto.versionName.trim(),
+          downloadUrl: dto.downloadUrl.trim(),
+          platform,
+          releaseNotes: dto.releaseNotes?.trim() || null,
+          isLatest,
+          isActive,
+        },
+      });
+    });
+  }
+
 }
