@@ -28,6 +28,7 @@ import { CampusModule } from './modules/campus/campus.module.js';
 import { DeveloperModule } from './modules/developer/developer.module.js';
 import { SyncModule } from './modules/sync/sync.module.js';
 import { ProbidhanModule } from './modules/probidhan/probidhan.module.js';
+import { AppLinkModule } from './modules/app-link/app-link.module.js';
 
 import { GlobalExceptionFilter } from './common/filters/http-exception.filter.js';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor.js';
@@ -71,6 +72,7 @@ import { TransformInterceptor } from './common/interceptors/transform.intercepto
     DeveloperModule,
     SyncModule,
     ProbidhanModule,
+    AppLinkModule,
   ],
   controllers: [AppController],
   providers: [
