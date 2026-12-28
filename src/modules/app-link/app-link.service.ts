@@ -64,4 +64,52 @@ export class AppLinkService {
     });
   }
 
+  /**
+   * Admin: list all app links with optional filtering and pagination.
+   */
+  async findAll(query: QueryAppLinkDto) {
+    const page = Math.max(1, Number(query.page) || 1);
+    const limit = Math.min(100, Math.max(1, Number(query.limit) || 20));
+    const skip = (page - 1) * limit;
+
+    const where: Prisma.AppLinkWhereInput = {};
+    if (query.platform) {
+      where.platform = query.platform.trim().toUpperCase();
+    }
+    if (query.isActive !== undefined) {
+      where.isActive = query.isActive;
+    }
+
+    const [total, data] = await Promise.all([
+      this.prisma.appLink.count({ where }),
+      this.prisma.appLink.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: [{ isLatest: 'desc' }, { createdAt: 'desc' }],
+      }),
+    ]);
+
+    return {
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+      data,
+    };
+  }
+
+  /**
+   * Admin: fetch a single app link record by ID.
+   */
+  async findOne(id: string) {
+    const record = await this.prisma.appLink.findUnique({ where: { id } });
+    if (!record) {
+      throw new NotFoundException(`App link with ID [${id}] not found.`);
+    }
+    return record;
+  }
+
 }
